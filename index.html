@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="AIM'S VIDEO CLUB โรงหนังดึกและร้านเช่าซีรีส์ของเอม 154 เรื่องไม่มีผี ไม่มีจัมพ์สแกร์ เช็กลิสต์เก็บในเครื่อง">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AIM'S VIDEO CLUB">
+  <title>AIM'S VIDEO CLUB • ชั้นวางซีรีส์ของเอม</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071127'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' fill='%23f0c14b' font-family='Arial'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    try {
+      var aimvcBoot = JSON.parse(localStorage.getItem("aimvc-v1") || "null");
+      if (aimvcBoot && aimvcBoot.prefs && aimvcBoot.prefs.dim) document.documentElement.classList.add("lights-out");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#shelf">ข้ามไปที่ชั้นวาง</a>
+  <div class="film-edge left" aria-hidden="true"></div>
+  <div class="film-edge right" aria-hidden="true"></div>
+
+  <div class="page">
+    <header class="top">
+      <div class="marquee">
+        <div class="bulb-row" aria-hidden="true">
+          <i class="bulb" style="animation-delay:0s"></i><i class="bulb" style="animation-delay:-.14s"></i><i class="bulb" style="animation-delay:-.28s"></i><i class="bulb" style="animation-delay:-.42s"></i><i class="bulb" style="animation-delay:-.56s"></i><i class="bulb" style="animation-delay:-.7s"></i><i class="bulb" style="animation-delay:-.84s"></i><i class="bulb" style="animation-delay:-.98s"></i><i class="bulb" style="animation-delay:-1.12s"></i><i class="bulb" style="animation-delay:-1.26s"></i><i class="bulb" style="animation-delay:-1.4s"></i><i class="bulb" style="animation-delay:-1.54s"></i><i class="bulb" style="animation-delay:-1.68s"></i><i class="bulb" style="animation-delay:-1.82s"></i>
+        </div>
+        <div class="ticker-wrap" aria-hidden="true">
+          <div class="ticker">
+            <span>OPEN 24 HRS • NOW SHOWING • AIM'S VIDEO CLUB • NO GHOSTS • NO JUMPSCARES • </span>
+            <span>OPEN 24 HRS • NOW SHOWING • AIM'S VIDEO CLUB • NO GHOSTS • NO JUMPSCARES • </span>
+          </div>
+        </div>
+        <p class="open-lamp" lang="en"><span class="lamp" aria-hidden="true"></span> OPEN <span id="clock">--:--</span></p>
+        <p class="eyebrow" lang="en">MIDNIGHT CINEMA • RETRO RENTAL</p>
+        <h1 lang="en"><span class="h-aim">AIM'S</span><span class="h-video">VIDEO CLUB</span></h1>
+        <p class="now"><span lang="en">NOW SHOWING</span> <span id="now-title">154 NON-HORROR TITLES</span></p>
+        <div class="marquee-bottom">
+          <p class="tagline">โรงหนังดึกที่เปิดเป็นร้านเช่าแผ่น • 154 เรื่องคัดแล้วว่าไม่มีผี</p>
+          <div class="house-stamp" lang="en"><span>NO GHOSTS<br>/ NO<br>JUMPSCARES<br>GUARANTEED</span></div>
+        </div>
+        <div class="bulb-row" aria-hidden="true">
+          <i class="bulb" style="animation-delay:-.2s"></i><i class="bulb" style="animation-delay:-.34s"></i><i class="bulb" style="animation-delay:-.48s"></i><i class="bulb" style="animation-delay:-.62s"></i><i class="bulb" style="animation-delay:-.76s"></i><i class="bulb" style="animation-delay:-.9s"></i><i class="bulb" style="animation-delay:-1.04s"></i><i class="bulb" style="animation-delay:-1.18s"></i><i class="bulb" style="animation-delay:-1.32s"></i><i class="bulb" style="animation-delay:-1.46s"></i><i class="bulb" style="animation-delay:-1.6s"></i><i class="bulb" style="animation-delay:-1.74s"></i><i class="bulb" style="animation-delay:-1.88s"></i><i class="bulb" style="animation-delay:-2.02s"></i>
+        </div>
+      </div>
+      <div class="header-bar">
+        <div class="segment" role="group" aria-label="มุมมองชั้นวาง">
+          <button type="button" id="view-shelf" data-action="view-shelf" aria-pressed="true">ชั้นวางแผ่น</button>
+          <button type="button" id="view-list" data-action="view-list" aria-pressed="false">รายการตั๋ว</button>
+        </div>
+        <button type="button" class="btn" id="dimmer" data-action="dim" aria-pressed="false">🎬 โหมดปิดไฟโรงหนัง</button>
+        <button type="button" class="btn" id="sound-toggle" data-action="sound" aria-pressed="false">เสียง: ปิด</button>
+      </div>
+    </header>
+
+    <div class="perf" aria-hidden="true"></div>
+
+    <section class="hero-tools" aria-label="บัตรสมาชิกและเคาน์เตอร์">
+      <article class="vip-card" id="vip-card">
+        <div class="vip-top">
+          <div>
+            <p class="vip-kicker" lang="en">AIM'S VIP CARD</p>
+            <p class="vip-member">สมาชิก <strong>AIM</strong></p>
+          </div>
+          <div class="chip-ic" aria-hidden="true"></div>
+        </div>
+        <p class="vip-watched">ดูจบแล้ว <strong id="watched-num">...</strong> / <span id="total-num">154</span> เรื่อง</p>
+        <p class="vip-watching">กำลังดู <strong id="watching-num">...</strong> เรื่อง</p>
+        <p id="custom-line" class="vip-custom" hidden></p>
+        <p class="rank" id="rank-name">สมาชิกใหม่</p>
+        <div class="ladder" id="ladder" aria-hidden="true"></div>
+        <div class="bar" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="154" aria-valuenow="0" aria-label="ความคืบหน้าการดูจบ">
+          <div class="bar-fill" id="bar-fill"></div>
+        </div>
+        <p class="rank-next" id="rank-next"></p>
+        <p id="avg-line" class="avg" hidden></p>
+        <p class="vip-no" lang="en">NO. AIM-0154 • OPEN 24 HRS</p>
+      </article>
+
+      <section class="desk">
+        <h2>เคาน์เตอร์เช่า</h2>
+        <p id="quip" class="quip">ยินดีต้อนรับเข้าคลับ แผ่นแรกอยู่บนเคาน์เตอร์แล้ว</p>
+        <div class="actions">
+          <button type="button" class="btn btn-gold" id="open-slot" data-action="open-slot">🎰 สุ่มแผ่นดูคืนนี้</button>
+          <button type="button" class="btn btn-blue" id="open-add" data-action="open-add">➕ เพิ่มแผ่นใหม่เข้าชั้น</button>
+          <button type="button" class="btn" id="open-backup" data-action="open-backup">💾 สำรอง / กู้คืน</button>
+          <button type="button" class="btn" id="open-fame" data-action="open-fame">⭐ ทำเนียบแผ่นโปรดของเอม</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="counter" aria-label="ค้นหาและตัวกรอง">
+      <div class="search-row">
+        <label class="search-label">
+          <span class="sr">ค้นหา</span>
+          <input id="search" type="search" placeholder="ค้นชื่อไทย, ชื่ออังกฤษ, แนว, หรือโน้ต" autocomplete="off" enterkeyhint="search">
+        </label>
+        <label class="sort-label">เรียง
+          <select id="sort">
+            <option value="recommended">แนะนำ (น่าดูมากก่อน)</option>
+            <option value="unwatched">ยังไม่ได้ดูก่อน</option>
+            <option value="title">ชื่อ A-Z</option>
+            <option value="era">ยุค (ใหม่สุดก่อน)</option>
+            <option value="rating">ดาวส่วนตัว</option>
+          </select>
+        </label>
+        <button type="button" class="btn" id="clear-filters" data-action="clear-filters">ล้างตัวกรอง</button>
+      </div>
+      <p id="match-count" class="count-line" aria-live="polite">กำลังเปิดชั้นวาง...</p>
+      <details id="filter-details" open>
+        <summary id="filter-summary">ตัวกรองชั้นวาง</summary>
+        <div id="filters"></div>
+      </details>
+    </section>
+
+    <main id="shelf" class="shelf" aria-label="ชั้นวางแผ่น" aria-busy="true">
+      <p class="empty">กำลังเปิดม้วนฟิล์ม...</p>
+    </main>
+
+    <div class="perf" aria-hidden="true"></div>
+    <footer class="foot">
+      <p>AIM'S VIDEO CLUB • เปิด 24 ชม. • ไม่มีผี • ไม่มีจัมพ์สแกร์</p>
+      <p>เช็กลิสต์ ดาว และโน้ตอยู่บนเครื่องนี้เท่านั้น ไม่ต้องล็อกอิน</p>
+      <p id="foot-meta"></p>
+      <p><a id="notion-link" hidden rel="noopener noreferrer">ต้นทางรายการใน Notion</a></p>
+    </footer>
+  </div>
+
+  <div class="modal-root" id="modal-slot" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="slot-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="slot-title">สุ่มแผ่นดูคืนนี้</h2>
+      <p id="pool-label" class="pool-label">กำลังเตรียมม้วน...</p>
+      <div class="reel" id="reel" aria-hidden="true">
+        <p class="reel-line" id="reel-prev"></p>
+        <p class="reel-line mid" id="reel-cur">พร้อมหมุน</p>
+        <p class="reel-line" id="reel-next"></p>
+      </div>
+      <p id="reel-status" class="sr" aria-live="polite"></p>
+      <button type="button" class="lever" id="lever" data-action="spin">ดึงคันโยก</button>
+      <div id="ticket" class="ticket" hidden>
+        <div id="ticket-body"></div>
+        <div class="ticket-actions">
+          <button type="button" class="btn btn-gold" id="ticket-watch" data-action="ticket-watch">เริ่มดูเรื่องนี้เลย (ตั้งเป็นกำลังดู)</button>
+          <button type="button" class="btn" id="ticket-again" data-action="spin">สุ่มใหม่อีกรอบ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-root" id="modal-add" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="editor-heading">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="editor-heading">เพิ่มแผ่นใหม่เข้าชั้น</h2>
+      <form id="editor-form" class="form-grid" autocomplete="off">
+        <input id="f-id" type="hidden">
+        <label>ชื่อเรื่อง
+          <input id="f-title" type="text" required maxlength="140" placeholder="ชื่อไทยหรืออังกฤษ">
+        </label>
+        <label>แพลตฟอร์ม
+          <select id="f-platform">
+            <option>Netflix</option>
+            <option>Disney+</option>
+            <option>iQIYI</option>
+            <option>อื่นๆ</option>
+          </select>
+        </label>
+        <label id="f-platform-other-wrap" hidden>ชื่อแพลตฟอร์ม
+          <input id="f-platform-other" type="text" maxlength="40" placeholder="เช่น VIU">
+        </label>
+        <label>คิวที่คัดไว้
+          <select id="f-status"></select>
+        </label>
+        <label>ยุค
+          <select id="f-era"></select>
+        </label>
+        <label>ซับไทย
+          <select id="f-thai"></select>
+        </label>
+        <label>จำนวนตอน / ซีซัน
+          <input id="f-episodes" type="text" maxlength="80" placeholder="เช่น 2 ซีซัน">
+        </label>
+        <label>คำโปรยไม่สปอยล์
+          <textarea id="f-notes" maxlength="400" rows="3" placeholder="ทำไมเรื่องนี้ถึงใช่"></textarea>
+        </label>
+        <fieldset class="checks-wrap">
+          <legend>แนว / มู้ด</legend>
+          <div id="f-genres" class="checks"></div>
+        </fieldset>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-gold" id="editor-save">ใส่แผ่นขึ้นชั้น</button>
+          <button type="button" class="btn btn-danger" id="editor-delete" data-action="editor-delete" hidden>ลบแผ่นนี้</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-root" id="modal-backup" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="backup-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="backup-title">สำรอง / กู้คืน</h2>
+      <p class="dialog-copy">สำรองสถานะดู ดาว โน้ตส่วนตัว และแผ่นที่เพิ่มเอง แล้วนำไปเปิดบนไอโฟนหรือแมคอีกเครื่อง ไม่ต้องล็อกอิน การนำเข้าจะทับข้อมูลเดิมบนเครื่องนี้</p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-gold" data-action="export">ดาวน์โหลดไฟล์ JSON</button>
+        <button type="button" class="btn btn-blue" data-action="copy-backup">คัดลอก JSON</button>
+        <label class="btn file-btn">เลือกไฟล์ JSON
+          <input id="import-file" type="file" accept="application/json,.json">
+        </label>
+      </div>
+      <label class="backup-label">ช่อง JSON
+        <textarea id="backup-box" spellcheck="false" aria-label="ช่อง JSON สำรอง" placeholder="วาง JSON สำรองที่นี่"></textarea>
+      </label>
+      <div class="form-actions">
+        <button type="button" class="btn" data-action="import-text">นำเข้าจากช่องนี้</button>
+        <button type="button" class="btn btn-danger" id="wipe" data-action="wipe">ล้างข้อมูลในเครื่องนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-root drawer-root" id="modal-fame" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog drawer" role="dialog" aria-modal="true" aria-labelledby="fame-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="fame-title">ทำเนียบแผ่นโปรดของเอม</h2>
+      <p class="dialog-copy">เรื่องที่ดูจบแล้ว กำลังดูอยู่ และเรื่องโปรด แยกจากชั้นวางที่ยังเปิดให้เช่า</p>
+      <div id="fame-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">เปิด JavaScript เพื่อใช้งานชั้นวางและเช็กลิสต์</p></noscript>
+  <script src="./app.js"></script>
+</body>
+</html>
