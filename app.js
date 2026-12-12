@@ -645,7 +645,7 @@ function syncDimButton() {
   b.setAttribute("aria-pressed", String(!!prefs.dim));
   b.textContent = prefs.dim ? "💡 เปิดไฟร้าน" : "🎬 โหมดปิดไฟโรงหนัง";
   const theme = document.querySelector('meta[name="theme-color"]');
-  if (theme) theme.setAttribute("content", prefs.dim ? "#02030a" : "#07111f");
+  if (theme) theme.setAttribute("content", prefs.dim ? "#02030a" : "#070d1f");
 }
 
 function applyPrefsToUI() {
