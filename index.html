@@ -21,6 +21,9 @@
   <script>
     try {
       var aimvcBoot = JSON.parse(localStorage.getItem("aimvc-v1") || "null");
+      var bootTheme = aimvcBoot && aimvcBoot.prefs && aimvcBoot.prefs.theme;
+      if (bootTheme !== "velvet" && bootTheme !== "vhs90s") bootTheme = "midnight";
+      document.documentElement.setAttribute("data-theme", bootTheme);
       if (aimvcBoot && aimvcBoot.prefs && aimvcBoot.prefs.dim) document.documentElement.classList.add("lights-out");
     } catch (e) {}
   </script>
@@ -61,6 +64,11 @@
         </div>
         <button type="button" class="btn" id="dimmer" data-action="dim" aria-pressed="false">🎬 โหมดปิดไฟโรงหนัง</button>
         <button type="button" class="btn" id="sound-toggle" data-action="sound" aria-pressed="false">เสียง: ปิด</button>
+        <div class="segment theme-switch" role="group" aria-label="ธีมโรงหนัง">
+          <button type="button" data-action="theme" data-theme="midnight" aria-pressed="true" aria-label="ธีม Midnight Blue">🔵 Midnight</button>
+          <button type="button" data-action="theme" data-theme="velvet" aria-pressed="false" aria-label="ธีม Red Velvet">🔴 Velvet</button>
+          <button type="button" data-action="theme" data-theme="vhs90s" aria-pressed="false" aria-label="ธีม 90s VHS">📼 90s</button>
+        </div>
       </div>
     </header>
 
@@ -85,6 +93,10 @@
         </div>
         <p class="rank-next" id="rank-next"></p>
         <p id="avg-line" class="avg" hidden></p>
+        <div class="vip-actions">
+          <button type="button" class="vip-edit" data-action="open-wrapped">🏆 สถิติของฉัน (Wrapped)</button>
+          <button type="button" class="vip-edit" id="badge-pill" data-action="open-wrapped">🏅 0 / 9 เหรียญ</button>
+        </div>
         <p class="vip-no" id="vip-no" lang="en">NO. AIM-0200 • OPEN 24 HRS</p>
       </article>
 
@@ -96,12 +108,23 @@
           <button type="button" class="btn btn-blue" id="open-add" data-action="open-add">➕ เพิ่มแผ่นใหม่เข้าชั้น</button>
           <button type="button" class="btn" id="open-backup" data-action="open-backup">💾 สำรอง / กู้คืน</button>
           <button type="button" class="btn" id="open-fame" data-action="open-fame">⭐ ทำเนียบแผ่นโปรดของเอม</button>
+          <button type="button" class="btn" id="open-swipe" data-action="open-swipe">🔥 ปัดเลือกแผ่น</button>
+          <button type="button" class="btn" id="open-bag" data-action="open-bag">📼 ตะกร้าคืนนี้</button>
           <button type="button" class="btn btn-share" id="share-club" data-action="share-club">🔗 แชร์คลับให้เพื่อน</button>
         </div>
       </section>
     </section>
 
+    <section class="staff-pick" id="staff-pick" aria-label="แผ่นแนะนำประจำวัน" hidden></section>
+
     <section class="counter" aria-label="ค้นหาและตัวกรอง">
+      <div class="mood-bar" id="mood-bar" role="group" aria-label="มู้ดด่วนหน้าเคาน์เตอร์">
+        <button type="button" class="mood-pill" data-action="mood" data-mood="laugh" aria-pressed="false">😂 เหนื่อยจากงาน ขอฮาปั่นๆ</button>
+        <button type="button" class="mood-pill" data-action="mood" data-mood="bite" aria-pressed="false">🍜 กินข้าวอยู่ ขอตอนสั้น</button>
+        <button type="button" class="mood-pill" data-action="mood" data-mood="brain" aria-pressed="false">🧠 อยากใช้สมอง สืบสวนหักมุม</button>
+        <button type="button" class="mood-pill" data-action="mood" data-mood="marathon" aria-pressed="false">🛋️ ยิงยาววันหยุด</button>
+        <button type="button" class="mood-pill" data-action="mood" data-mood="anime" aria-pressed="false">✨ อนิเมะฮีลใจ/มันส์ๆ</button>
+      </div>
       <div class="search-row">
         <label class="search-label">
           <span class="sr">ค้นหา</span>
@@ -132,7 +155,7 @@
     <div class="perf" aria-hidden="true"></div>
     <footer class="foot">
       <p>AIM'S VIDEO CLUB • เปิด 24 ชม. • ไม่มีผี • ไม่มีจัมพ์สแกร์</p>
-      <p>เช็กลิสต์ ดาว และโน้ตอยู่บนเครื่องนี้เท่านั้น ไม่ต้องล็อกอิน</p>
+      <p>เช็กลิสต์ ดาว โน้ต ตะกร้า และคั่นตอนอยู่บนเครื่องนี้เท่านั้น ไม่ต้องล็อกอิน</p>
       <p id="foot-meta"></p>
       <p><a id="notion-link" hidden rel="noopener noreferrer">ต้นทางรายการใน Notion</a></p>
     </footer>
@@ -155,6 +178,11 @@
         <div id="ticket-body"></div>
         <div class="ticket-actions">
           <button type="button" class="btn btn-gold" id="ticket-watch" data-action="ticket-watch">เริ่มดูเรื่องนี้เลย (ตั้งเป็นกำลังดู)</button>
+          <button type="button" class="btn btn-blue" id="ticket-save" data-action="save-ticket">📸 บันทึกรูปตั๋ว</button>
+          <div class="ticket-links">
+            <a class="btn" id="ticket-trailer" href="https://www.youtube.com/results?search_query=official%20trailer" target="_blank" rel="noopener noreferrer">▶ ตัวอย่าง</a>
+            <a class="btn" id="ticket-app" href="https://www.netflix.com/search?q=" target="_blank" rel="noopener noreferrer">📺 เปิดในแอป</a>
+          </div>
           <button type="button" class="btn" id="ticket-again" data-action="spin">สุ่มใหม่อีกรอบ</button>
         </div>
       </div>
@@ -214,7 +242,7 @@
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="backup-title">
       <button type="button" class="icon-close" data-close>ปิด</button>
       <h2 id="backup-title">สำรอง / กู้คืน</h2>
-      <p class="dialog-copy">สำรองสถานะดู ดาว โน้ตส่วนตัว และแผ่นที่เพิ่มเอง แล้วนำไปเปิดบนไอโฟนหรือแมคอีกเครื่อง ไม่ต้องล็อกอิน การนำเข้าจะทับข้อมูลเดิมบนเครื่องนี้</p>
+      <p class="dialog-copy">สำรองสถานะดู ดาว โน้ตส่วนตัว คั่นตอน ตะกร้าเช่า ธีมโรงหนัง ชื่อสมาชิก และแผ่นที่เพิ่มเอง แล้วนำไปเปิดบนไอโฟนหรือแมคอีกเครื่อง ไม่ต้องล็อกอิน การนำเข้าจะทับข้อมูลเดิมบนเครื่องนี้</p>
       <div class="form-actions">
         <button type="button" class="btn btn-gold" data-action="export">ดาวน์โหลดไฟล์ JSON</button>
         <button type="button" class="btn btn-blue" data-action="copy-backup">คัดลอก JSON</button>
@@ -242,6 +270,47 @@
     </div>
   </div>
 
+  <div class="modal-root" id="modal-wrapped" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog wrapped-dialog" role="dialog" aria-modal="true" aria-labelledby="wrapped-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <p class="wrapped-kicker" lang="en">VIDEO CLUB WRAPPED</p>
+      <h2 id="wrapped-title">สถิติสายดูของฉัน</h2>
+      <div id="wrapped-body"></div>
+    </div>
+  </div>
+
+  <div class="modal-root drawer-root" id="modal-bag" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="bag-title">ตะกร้าเช่าคืนนี้</h2>
+      <p class="dialog-copy">เรียงตามลำดับที่หยิบ เริ่มดู ลบ หรือสุ่มจากในตะกร้าได้เลย</p>
+      <div id="bag-body"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-blue" data-action="bag-spin">🎰 สุ่มจากในตะกร้า</button>
+        <button type="button" class="btn btn-danger" data-action="bag-clear">ล้างตะกร้า</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-root" id="modal-swipe" hidden>
+    <div class="backdrop" data-close></div>
+    <div class="dialog swipe-dialog" role="dialog" aria-modal="true" aria-labelledby="swipe-title">
+      <button type="button" class="icon-close" data-close>ปิด</button>
+      <h2 id="swipe-title">โหมดปัดเลือกแผ่น</h2>
+      <p class="dialog-copy">ปัดซ้ายเพื่อข้าม ปัดขวาเพื่อใส่ตะกร้า หรือกดปุ่มด้านล่าง</p>
+      <p id="swipe-count" class="pool-label" aria-live="polite">กำลังเปิดกองแผ่น...</p>
+      <div class="swipe-stage" id="swipe-stage"></div>
+      <div class="swipe-actions">
+        <button type="button" class="btn" data-action="swipe-skip">✕ ข้ามก่อน</button>
+        <button type="button" class="btn btn-gold" data-action="swipe-bag">📼 หยิบใส่ตะกร้าคืนนี้</button>
+        <button type="button" class="btn btn-blue" data-action="swipe-watch">▶ เริ่มดูเลย</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" id="bag-fab" class="bag-fab" data-action="open-bag" hidden>📼 ตะกร้าคืนนี้ (0)</button>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript><p class="noscript">เปิด JavaScript เพื่อใช้งานชั้นวางและเช็กลิสต์</p></noscript>
   <script src="./app.js"></script>
