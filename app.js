@@ -1,6 +1,8 @@
 "use strict";
 
 const KEY = "aimvc-v1";
+const CLUB_URL = "https://aimclinton.github.io/series-watchlist/";
+const SHARE_TOAST = "คัดลอกลิงก์คลับแล้ว ส่งให้เพื่อนเข้าเช่าแผ่นได้เลย!";
 const RANKS = [
   { min: 0, name: "สมาชิกใหม่" },
   { min: 10, name: "ขาประจำร้านเช่า" },
@@ -19,11 +21,12 @@ const QUIPS = {
 const stored = loadJSON(KEY, {});
 let progress = sanitizeProgress(stored.progress);
 let customShows = Array.isArray(stored.customShows) ? stored.customShows.map(sanitizeShow).filter(Boolean) : [];
-let prefs = { sound: false, dim: false, view: "shelf" };
+let prefs = { sound: false, dim: false, view: "shelf", memberName: "AIM" };
 if (stored.prefs && typeof stored.prefs === "object") {
   prefs.sound = !!stored.prefs.sound;
   prefs.dim = !!stored.prefs.dim;
   prefs.view = stored.prefs.view === "tickets" ? "tickets" : "shelf";
+  if (typeof stored.prefs.memberName === "string") prefs.memberName = cleanMemberName(stored.prefs.memberName);
 }
 
 let catalog = [];
@@ -85,9 +88,22 @@ function sanitizeProgress(obj) {
   return clean;
 }
 
+function cleanMemberName(raw) {
+  const name = String(raw || "")
+    .replace(/[\u2014\u2013]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 24);
+  return name || "AIM";
+}
+
+function memberName() {
+  return cleanMemberName(prefs.memberName);
+}
+
 function sanitizeShow(s) {
   if (!s || typeof s !== "object" || !s.id || !s.title) return null;
-  return {
+  const show = {
     id: String(s.id),
     title: String(s.title).slice(0, 140),
     status: String(s.status || ""),
@@ -99,6 +115,29 @@ function sanitizeShow(s) {
     notes: String(s.notes || "").slice(0, 400),
     custom: true,
   };
+  const posterUrl = safePosterUrl(s.posterUrl);
+  if (posterUrl) show.posterUrl = posterUrl;
+  return show;
+}
+
+function safePosterUrl(url) {
+  const s = String(url || "").trim();
+  if (!/^https:\/\/[^\s"'<>\\]+$/i.test(s)) return "";
+  return s;
+}
+
+function coverInner(show) {
+  const url = safePosterUrl(show.posterUrl);
+  const mono = `<span class="mono" aria-hidden="true">${esc(monogram(show.title))}</span>`;
+  const gloss = `<span class="gloss" aria-hidden="true"></span>`;
+  if (!url) {
+    return `${mono}<span class="vhs-mark" aria-hidden="true">VHS</span>${gloss}`;
+  }
+  return `${mono}<img class="poster-img" src="${esc(url)}" alt="" loading="lazy" decoding="async" width="400" height="600">${gloss}`;
+}
+
+function coverFrameClass(show, base) {
+  return `${base} ${safePosterUrl(show.posterUrl) ? "has-photo" : "is-fallback"}`;
 }
 
 function esc(s) {
@@ -391,10 +430,13 @@ function cardHTML(show, opts) {
     ? `<div class="custom-tools"><button type="button" data-action="edit" data-id="${esc(show.id)}">แก้ไข</button><button type="button" data-action="delete" data-id="${esc(show.id)}">ลบ</button></div>`
     : "";
   return `<article class="${classes.join(" ")}" data-id="${esc(show.id)}">
-    <div class="spine"><span>${esc(show.platform)}</span><span class="code">${esc(shelfCode(show))}</span></div>
+    <div class="spine">
+      <span class="spine-slot"><span class="spine-text">${esc(show.platform)}</span></span>
+      <span class="spine-slot"><span class="spine-text code">${esc(shelfCode(show))}</span></span>
+    </div>
     <div class="shell">
-      <div class="poster" style="background:${coverCSS(show)}">
-        <span class="mono" aria-hidden="true">${esc(monogram(show.title))}</span>
+      <div class="${coverFrameClass(show, "poster")}" style="background:${coverCSS(show)}">
+        ${coverInner(show)}
         <span class="pf-badge ${platformClass(show.platform)}">${esc(show.platform)}</span>
         <span class="era-tab">${esc(eraShort(show.era))}</span>
         ${e.state === "watching" ? '<span class="onair">ON AIR</span>' : ""}
@@ -464,7 +506,7 @@ function updateVip() {
   customShows.forEach((s) => {
     if (entry(s.id).state === "watching") watching += 1;
   });
-  const total = catalog.length || 154;
+  const total = catalog.length;
   const watchedEl = document.getElementById("watched-num");
   watchedEl.textContent = String(watched);
   document.getElementById("total-num").textContent = String(total);
@@ -477,6 +519,10 @@ function updateVip() {
     : "ถึงขั้นสูงสุดแล้ว: เซียนซีรีส์ระดับตำนาน";
   document.getElementById("quip").textContent = QUIPS[rank.name] || "";
   document.getElementById("bar-fill").style.width = `${total ? Math.min(100, (watched / total) * 100) : 0}%`;
+  const tagCount = document.getElementById("tagline-count");
+  if (tagCount) tagCount.textContent = String(total);
+  const vipNo = document.getElementById("vip-no");
+  if (vipNo) vipNo.textContent = `NO. AIM-${String(total).padStart(4, "0")} • OPEN 24 HRS`;
   const bar = document.getElementById("progress");
   bar.setAttribute("aria-valuemax", String(total));
   bar.setAttribute("aria-valuenow", String(watched));
@@ -514,7 +560,8 @@ function updateVip() {
 function renderTicks() {
   const bar = document.getElementById("progress");
   bar.querySelectorAll(".tick").forEach((t) => t.remove());
-  const max = catalog.length || 154;
+  const max = catalog.length;
+  if (!max) return;
   RANKS.forEach((r) => {
     if (r.min <= 0) return;
     const tick = document.createElement("span");
@@ -782,11 +829,18 @@ function printTicket(show) {
     </div>
     <p class="ticket-date">${esc(when)}</p>
     <div class="perfs"></div>
-    <h3 class="ticket-title">${esc(show.title)}</h3>
-    <p class="ticket-meta"><span class="pf-badge ${platformClass(show.platform)}">${esc(show.platform)}</span></p>
-    <p class="ticket-line">${esc(moods)}</p>
-    <p class="ticket-line">${esc(show.thaiSubs || "")}</p>
-    <p class="ticket-line">${esc(show.episodes || "")}</p>
+    <div class="ticket-feature">
+      <div class="${coverFrameClass(show, "ticket-thumb")}" style="background:${coverCSS(show)}">
+        ${coverInner(show)}
+      </div>
+      <div class="ticket-copy">
+        <h3 class="ticket-title">${esc(show.title)}</h3>
+        <p class="ticket-meta"><span class="pf-badge ${platformClass(show.platform)}">${esc(show.platform)}</span></p>
+        <p class="ticket-line">${esc(moods)}</p>
+        <p class="ticket-line">${esc(show.thaiSubs || "")}</p>
+        <p class="ticket-line">${esc(show.episodes || "")}</p>
+      </div>
+    </div>
     <p class="ticket-pitch">${esc(show.notes || "")}</p>
     <p class="ticket-rule" lang="en">NO GHOSTS • NO JUMPSCARES</p>`;
   const btn = document.getElementById("ticket-watch");
@@ -938,6 +992,7 @@ function saveCustom(ev) {
   let id = document.getElementById("f-id").value;
   if (!id) id = `custom-${Date.now().toString(36)}`;
   if (catalog.some((s) => s.id === id)) id = `custom-${Date.now().toString(36)}`;
+  const existing = customShows.find((s) => s.id === id);
   const show = {
     id,
     title,
@@ -950,6 +1005,7 @@ function saveCustom(ev) {
     notes: document.getElementById("f-notes").value.trim(),
     custom: true,
   };
+  if (existing && existing.posterUrl) show.posterUrl = existing.posterUrl;
   const idx = customShows.findIndex((s) => s.id === id);
   if (idx >= 0) customShows[idx] = show;
   else customShows.unshift(show);
@@ -1062,7 +1118,9 @@ function applyImport(data) {
     prefs.sound = !!data.prefs.sound;
     prefs.dim = !!data.prefs.dim;
     prefs.view = data.prefs.view === "tickets" ? "tickets" : "shelf";
+    if (typeof data.prefs.memberName === "string") prefs.memberName = cleanMemberName(data.prefs.memberName);
     applyPrefsToUI();
+    renderMemberName();
   }
   persist();
   renderShelf();
@@ -1171,6 +1229,95 @@ function bindVipTilt() {
   });
 }
 
+function renderMemberName() {
+  const line = document.getElementById("member-line");
+  if (!line) return;
+  line.innerHTML = `สมาชิก <strong id="member-name">${esc(memberName())}</strong> <button type="button" class="vip-edit" data-action="edit-member" aria-label="แก้ไขชื่อ">✏️ แก้ไขชื่อ</button>`;
+}
+
+function editMember() {
+  const line = document.getElementById("member-line");
+  if (!line) return;
+  line.innerHTML = `สมาชิก <input id="member-input" class="vip-name-input" type="text" maxlength="24" value="${esc(memberName())}" aria-label="ชื่อสมาชิก" enterkeyhint="done" autocomplete="nickname"> <button type="button" class="vip-edit" data-action="save-member">บันทึก</button> <button type="button" class="vip-edit vip-edit-ghost" data-action="cancel-member">ยกเลิก</button>`;
+  const input = document.getElementById("member-input");
+  if (!input) return;
+  input.focus();
+  input.select();
+}
+
+function saveMember() {
+  const input = document.getElementById("member-input");
+  if (!input) return;
+  prefs.memberName = cleanMemberName(input.value);
+  persist();
+  renderMemberName();
+  toast("บันทึกชื่อบนบัตรแล้ว");
+}
+
+function copyTextFallback(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.top = "0";
+  ta.style.left = "0";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (err) {
+    ok = false;
+  }
+  ta.remove();
+  return ok;
+}
+
+async function shareClub() {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(CLUB_URL);
+      toast(SHARE_TOAST);
+      return;
+    }
+  } catch (err) {
+    /* try the older copy path below */
+  }
+  if (copyTextFallback(CLUB_URL)) toast(SHARE_TOAST);
+  else toast("คัดลอกไม่สำเร็จ ลิงก์คลับคือ aimclinton.github.io/series-watchlist");
+}
+
+function onPosterError(e) {
+  const img = e.target;
+  if (!img || !img.classList || !img.classList.contains("poster-img")) return;
+  if (img.dataset.broken === "1") return;
+  img.dataset.broken = "1";
+  img.classList.add("is-broken");
+  const frame = img.closest(".poster, .ticket-thumb");
+  if (!frame) return;
+  frame.classList.remove("has-photo", "is-loaded");
+  frame.classList.add("is-fallback");
+  if (!frame.querySelector(".vhs-mark")) {
+    const mark = document.createElement("span");
+    mark.className = "vhs-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "VHS";
+    const gloss = frame.querySelector(".gloss");
+    frame.insertBefore(mark, gloss || null);
+  }
+}
+
+function onPosterLoad(e) {
+  const img = e.target;
+  if (!img || !img.classList || !img.classList.contains("poster-img")) return;
+  if (img.dataset.broken === "1") return;
+  const frame = img.closest(".poster, .ticket-thumb");
+  if (frame) frame.classList.add("is-loaded");
+}
+
 function onClick(e) {
   const closer = e.target.closest("[data-close]");
   if (closer) {
@@ -1205,6 +1352,10 @@ function onClick(e) {
   else if (action === "dim") toggleDim();
   else if (action === "sound") toggleSound();
   else if (action === "editor-delete") editorDelete();
+  else if (action === "edit-member") editMember();
+  else if (action === "save-member") saveMember();
+  else if (action === "cancel-member") renderMemberName();
+  else if (action === "share-club") shareClub();
 }
 
 async function boot() {
@@ -1237,6 +1388,10 @@ async function boot() {
     if (data.updatedAt) {
       document.getElementById("foot-meta").textContent = `อัปเดตคลัง ${formatDate(data.updatedAt)} • ${catalog.length} เรื่อง`;
     }
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) {
+      desc.setAttribute("content", `AIM'S VIDEO CLUB โรงหนังดึกและร้านเช่าซีรีส์ของเอม ${catalog.length} เรื่องไม่มีผี ไม่มีจัมพ์สแกร์ เช็กลิสต์เก็บในเครื่อง`);
+    }
     const link = document.getElementById("notion-link");
     if (data.source && data.source.notionPage) {
       link.href = data.source.notionPage;
@@ -1251,6 +1406,9 @@ async function boot() {
 
 function init() {
   applyPrefsToUI();
+  renderMemberName();
+  document.addEventListener("error", onPosterError, true);
+  document.addEventListener("load", onPosterLoad, true);
   tickClock();
   setInterval(tickClock, 10000);
   const details = document.getElementById("filter-details");
@@ -1290,6 +1448,15 @@ function init() {
     reader.readAsText(file);
   });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && document.activeElement && document.activeElement.id === "member-input") {
+      e.preventDefault();
+      saveMember();
+      return;
+    }
+    if (e.key === "Escape" && document.getElementById("member-input") && !modalOpen()) {
+      renderMemberName();
+      return;
+    }
     if (e.key === "Escape" && modalOpen()) {
       closeModals();
       return;
