@@ -17,17 +17,42 @@ const QUIPS = {
   "เจ้าของโรงหนัง": "กุญแจโรงอยู่ที่เธอ กดปิดไฟได้ทุกคืน",
   "เซียนซีรีส์ระดับตำนาน": "ชื่อเธอติดป้ายทองเหนือมาร์คีแล้ว",
 };
+const MOOD_LABEL = {
+  laugh: "😂 เหนื่อยจากงาน ขอฮาปั่นๆ",
+  bite: "🍜 กินข้าวอยู่ ขอตอนสั้น",
+  brain: "🧠 อยากใช้สมอง สืบสวนหักมุม",
+  marathon: "🛋️ ยิงยาววันหยุด",
+  anime: "✨ อนิเมะฮีลใจ/มันส์ๆ",
+};
+const THEME_META = {
+  midnight: { meta: "#070d1f", dim: "#02030a", toast: "ธีม Midnight Blue" },
+  velvet: { meta: "#16080c", dim: "#070204", toast: "ธีม Red Velvet" },
+  vhs90s: { meta: "#071016", dim: "#03080a", toast: "ธีม 90s VHS" },
+};
+const BADGES = [
+  { id: "newbie", icon: "🎟️", name: "ลูกค้าหน้าใหม่", hint: "ดูจบ 1 เรื่อง", test: (s) => s.watched >= 1 },
+  { id: "comedy", icon: "😂", name: "สายฮาตัวแม่", hint: "ดูจบตลกหรือซิตคอม 5 เรื่อง", test: (s) => s.genreCount(["ตลกปั่นๆ", "ซิตคอม"]) >= 5 },
+  { id: "detective", icon: "🔍", name: "สายสืบมือทอง", hint: "ดูจบสายสืบหรือทนาย 3 เรื่อง", test: (s) => s.genreCount(["สืบสวน-หักมุม", "ทนาย-ชิงไหวชิงพริบ"]) >= 3 },
+  { id: "doctor", icon: "🩺", name: "หมอเวรดึก", hint: "ดูจบสายหมอ 2 เรื่อง", test: (s) => s.genreCount(["สายหมอ"]) >= 2 },
+  { id: "anime", icon: "⚡", name: "เซียนอนิเมะ", hint: "ดูจบอนิเมะ 3 เรื่อง", test: (s) => s.genreCount(["อนิเมะ"]) >= 3 },
+  { id: "wuxia", icon: "🏮", name: "แม่นางสายบู๊", hint: "ดูจบจีนหรือย้อนยุค 3 เรื่อง", test: (s) => s.genreCount(["จีน", "การเมือง-ย้อนยุค"]) >= 3 },
+  { id: "critic", icon: "⭐", name: "นักวิจารณ์ตัวยง", hint: "ให้ดาว 5 เรื่อง", test: (s) => s.rated >= 5 },
+  { id: "night", icon: "🍿", name: "นอนดึกแต่ไม่กลัวผี", hint: "ดูจบ 20 เรื่อง", test: (s) => s.watched >= 20 },
+  { id: "owner", icon: "👑", name: "เจ้าของโรงหนัง", hint: "ดูจบ 50 เรื่อง", test: (s) => s.watched >= 50 },
+];
 
 const stored = loadJSON(KEY, {});
 let progress = sanitizeProgress(stored.progress);
 let customShows = Array.isArray(stored.customShows) ? stored.customShows.map(sanitizeShow).filter(Boolean) : [];
-let prefs = { sound: false, dim: false, view: "shelf", memberName: "AIM" };
+let prefs = { sound: false, dim: false, view: "shelf", memberName: "AIM", theme: "midnight" };
 if (stored.prefs && typeof stored.prefs === "object") {
   prefs.sound = !!stored.prefs.sound;
   prefs.dim = !!stored.prefs.dim;
   prefs.view = stored.prefs.view === "tickets" ? "tickets" : "shelf";
   if (typeof stored.prefs.memberName === "string") prefs.memberName = cleanMemberName(stored.prefs.memberName);
+  if (typeof stored.prefs.theme === "string") prefs.theme = sanitizeTheme(stored.prefs.theme);
 }
+let rentalBag = sanitizeBag(stored.rentalBag);
 
 let catalog = [];
 let history = {};
@@ -47,6 +72,14 @@ let shelfToken = 0;
 let toastTimer = 0;
 let audioCtx = null;
 let lastFocus = null;
+let swipeDeck = [];
+let swipeAdded = 0;
+let swipeDrag = null;
+let swipeBusy = false;
+let swipeToken = 0;
+let badgeSeen = null;
+let badgesReady = false;
+let staffKey = "";
 
 const filters = {
   q: "",
@@ -57,6 +90,7 @@ const filters = {
   thai: new Set(),
   genres: new Set(),
   sort: "recommended",
+  mood: "",
 };
 
 const shelf = document.getElementById("shelf");
@@ -72,6 +106,27 @@ function loadJSON(key, fallback) {
   }
 }
 
+function clampInt(value, min, max) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeTheme(value) {
+  if (value === "velvet" || value === "vhs90s" || value === "midnight") return value;
+  return "midnight";
+}
+
+function sanitizeBag(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  list.forEach((id) => {
+    const key = String(id || "").slice(0, 80);
+    if (key && !out.includes(key)) out.push(key);
+  });
+  return out.slice(0, 60);
+}
+
 function sanitizeProgress(obj) {
   const clean = {};
   if (!obj || typeof obj !== "object") return clean;
@@ -82,8 +137,15 @@ function sanitizeProgress(obj) {
     let rating = Math.round(Number(val.rating) || 0);
     rating = Math.max(0, Math.min(5, rating));
     const note = String(val.note || "").slice(0, 280);
-    if (state === "unwatched" && !rating && !note.trim()) return;
-    clean[String(id)] = { state, rating, note };
+    const season = val.season == null || val.season === "" ? 0 : clampInt(val.season, 1, 99);
+    const episode = val.episode == null || val.episode === "" ? 0 : clampInt(val.episode, 1, 999);
+    const watchedAt = Number(val.watchedAt) > 0 ? Math.round(Number(val.watchedAt)) : 0;
+    if (state === "unwatched" && !rating && !note.trim() && !season && !episode && !watchedAt) return;
+    const row = { state, rating, note };
+    if (season) row.season = season;
+    if (episode) row.episode = episode;
+    if (watchedAt) row.watchedAt = watchedAt;
+    clean[String(id)] = row;
   });
   return clean;
 }
@@ -157,14 +219,23 @@ function cssAttr(value) {
 
 function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ progress, customShows, prefs }));
+    localStorage.setItem(KEY, JSON.stringify({ progress, customShows, prefs, rentalBag }));
   } catch (err) {
     toast("บันทึกในเครื่องไม่สำเร็จ พื้นที่เก็บอาจเต็ม");
   }
 }
 
 function entry(id) {
-  return progress[id] || { state: "unwatched", rating: 0, note: "" };
+  const val = progress[id];
+  if (!val) return { state: "unwatched", rating: 0, note: "", season: 0, episode: 0, watchedAt: 0 };
+  return {
+    state: val.state || "unwatched",
+    rating: val.rating || 0,
+    note: val.note || "",
+    season: val.season || 0,
+    episode: val.episode || 0,
+    watchedAt: val.watchedAt || 0,
+  };
 }
 
 function commit(id, patch) {
@@ -172,10 +243,20 @@ function commit(id, patch) {
   next.note = String(next.note || "").slice(0, 280);
   next.rating = Math.max(0, Math.min(5, Math.round(Number(next.rating) || 0)));
   if (!["unwatched", "watching", "watched"].includes(next.state)) next.state = "unwatched";
-  if (next.state === "unwatched" && !next.rating && !next.note.trim()) delete progress[id];
-  else progress[id] = next;
+  const season = next.season ? clampInt(next.season, 1, 99) : 0;
+  const episode = next.episode ? clampInt(next.episode, 1, 999) : 0;
+  const watchedAt = Number(next.watchedAt) > 0 ? Math.round(Number(next.watchedAt)) : 0;
+  const empty = next.state === "unwatched" && !next.rating && !next.note.trim() && !season && !episode && !watchedAt;
+  if (empty) delete progress[id];
+  else {
+    const row = { state: next.state, rating: next.rating, note: next.note };
+    if (season) row.season = season;
+    if (episode) row.episode = episode;
+    if (watchedAt) row.watchedAt = watchedAt;
+    progress[id] = row;
+  }
   persist();
-  return next;
+  return entry(id);
 }
 
 function allShows() {
@@ -326,6 +407,7 @@ function coverCSS(show) {
 
 function filterActive() {
   return Boolean(
+    filters.mood ||
     filters.q.trim() ||
     filters.watch !== "all" ||
     filters.platforms.size ||
@@ -338,18 +420,22 @@ function filterActive() {
 
 function matches(show) {
   const e = entry(show.id);
-  if (filters.watch !== "all" && e.state !== filters.watch) return false;
-  if (filters.platforms.size && !filters.platforms.has(show.platform)) return false;
-  if (filters.priorities.size && !filters.priorities.has(show.status)) return false;
-  if (filters.eras.size && !filters.eras.has(show.era)) return false;
-  if (filters.thai.size && !filters.thai.has(show.thaiSubs)) return false;
-  if (filters.genres.size) {
-    const g = show.genres || [];
-    let ok = false;
-    filters.genres.forEach((x) => {
-      if (g.includes(x)) ok = true;
-    });
-    if (!ok) return false;
+  if (filters.mood) {
+    if (!moodHit(show)) return false;
+  } else {
+    if (filters.watch !== "all" && e.state !== filters.watch) return false;
+    if (filters.platforms.size && !filters.platforms.has(show.platform)) return false;
+    if (filters.priorities.size && !filters.priorities.has(show.status)) return false;
+    if (filters.eras.size && !filters.eras.has(show.era)) return false;
+    if (filters.thai.size && !filters.thai.has(show.thaiSubs)) return false;
+    if (filters.genres.size) {
+      const g = show.genres || [];
+      let ok = false;
+      filters.genres.forEach((x) => {
+        if (g.includes(x)) ok = true;
+      });
+      if (!ok) return false;
+    }
   }
   const q = filters.q.trim().toLowerCase();
   if (q) {
@@ -385,6 +471,7 @@ function sortShows(list) {
 }
 
 function activeFilterCount() {
+  if (filters.mood) return 1 + (filters.q.trim() ? 1 : 0);
   let n = 0;
   if (filters.q.trim()) n += 1;
   if (filters.watch !== "all") n += 1;
@@ -394,7 +481,9 @@ function activeFilterCount() {
 
 function updateCount(shown) {
   const total = allShows().length;
-  document.getElementById("match-count").textContent = `แสดง ${shown} จาก ${total} เรื่อง`;
+  const moodName = MOOD_LABEL[filters.mood];
+  const base = `แสดง ${shown} จาก ${total} เรื่อง`;
+  document.getElementById("match-count").textContent = moodName ? `${moodName}: ${base}` : base;
   const n = activeFilterCount();
   const clear = document.getElementById("clear-filters");
   clear.textContent = n ? `ล้างตัวกรอง (${n})` : "ล้างตัวกรอง";
@@ -453,11 +542,13 @@ function cardHTML(show, opts) {
         </div>
         ${show.episodes ? `<p class="eps">${esc(show.episodes)}</p>` : ""}
         ${show.notes ? `<p class="hook">${esc(show.notes)}</p>` : ""}
+        ${quickRow(show, e)}
         <div class="status-row" role="group" aria-label="สถานะการดู">
           ${statusBtn(show.id, "unwatched", "ยังไม่ได้ดู", e.state)}
           ${statusBtn(show.id, "watching", "กำลังดู", e.state)}
           ${statusBtn(show.id, "watched", "ดูจบแล้ว ✓", e.state)}
         </div>
+        ${episodeHTML(show, e)}
         <div class="personal"><span class="personal-label">ให้ดาวส่วนตัว</span>${starsHTML(show.id, e.rating)}</div>
         <label class="note-label"><span>โน้ตส่วนตัว</span><textarea data-action="note" data-id="${esc(show.id)}" maxlength="280" rows="2" placeholder="โน้ตส่วนตัวแบบไม่สปอยล์">${esc(e.note || "")}</textarea></label>
         ${customTools}
@@ -483,6 +574,8 @@ function renderShelf() {
   }
   shelf.setAttribute("aria-busy", "false");
   updateCount(list.length);
+  updateBagUI();
+  renderStaffPick();
 }
 
 function patchCard(show, opts) {
@@ -495,7 +588,7 @@ function patchCard(show, opts) {
   el.remove();
 }
 
-function updateVip() {
+function tally() {
   let watched = 0;
   let watching = 0;
   catalog.forEach((s) => {
@@ -506,7 +599,20 @@ function updateVip() {
   customShows.forEach((s) => {
     if (entry(s.id).state === "watching") watching += 1;
   });
-  const total = catalog.length;
+  let sum = 0;
+  let rated = 0;
+  Object.keys(progress).forEach((id) => {
+    const r = Number(progress[id].rating) || 0;
+    if (r > 0) { sum += r; rated += 1; }
+  });
+  return { watched, watching, total: catalog.length, sum, rated, avg: rated ? sum / rated : 0 };
+}
+
+function updateVip() {
+  const counts = tally();
+  const watched = counts.watched;
+  const watching = counts.watching;
+  const total = counts.total;
   const watchedEl = document.getElementById("watched-num");
   watchedEl.textContent = String(watched);
   document.getElementById("total-num").textContent = String(total);
@@ -536,18 +642,13 @@ function updateVip() {
     customLine.hidden = false;
     customLine.textContent = `แผ่นที่เพิ่มเอง ${customShows.length} เรื่อง`;
   } else customLine.hidden = true;
-  let sum = 0;
-  let n = 0;
-  Object.keys(progress).forEach((id) => {
-    const r = Number(progress[id].rating) || 0;
-    if (r > 0) { sum += r; n += 1; }
-  });
   const avg = document.getElementById("avg-line");
-  if (!n) avg.hidden = true;
+  if (!counts.rated) avg.hidden = true;
   else {
     avg.hidden = false;
-    avg.textContent = `ดาวเฉลี่ย ${(sum / n).toFixed(1)} จาก ${n} เรื่องที่ให้ดาว`;
+    avg.textContent = `ดาวเฉลี่ย ${counts.avg.toFixed(1)} จาก ${counts.rated} เรื่องที่ให้ดาว`;
   }
+  checkBadges();
   if (lastWatched !== null && watched > lastWatched) {
     if (rankFor(lastWatched).name !== rank.name) toast(`เลื่อนขั้นแล้ว: ${rank.name}`);
     watchedEl.classList.remove("pop");
@@ -601,9 +702,16 @@ function renderFilters() {
   ].join("");
 }
 
+function syncMoodPills() {
+  document.querySelectorAll("[data-mood]").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.mood === filters.mood));
+  });
+}
+
 function clearFilters() {
   filters.q = "";
   filters.watch = "all";
+  filters.mood = "";
   filters.platforms.clear();
   filters.priorities.clear();
   filters.eras.clear();
@@ -614,10 +722,15 @@ function clearFilters() {
     const on = b.dataset.filter === "watch" && b.dataset.value === "all";
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  syncMoodPills();
   renderShelf();
 }
 
 function onFilter(btn) {
+  if (filters.mood) {
+    filters.mood = "";
+    syncMoodPills();
+  }
   const kind = btn.dataset.filter;
   const value = btn.dataset.value;
   if (kind === "watch") {
@@ -637,11 +750,18 @@ function onFilter(btn) {
 }
 
 function setStatus(id, state) {
-  const prev = entry(id).state;
-  commit(id, { state });
-  const stamp = prev !== "watched" && state === "watched";
+  const prev = entry(id);
+  const patch = { state };
+  if (state === "watching") {
+    if (!prev.season) patch.season = 1;
+    if (!prev.episode) patch.episode = 1;
+  }
+  if (state === "watched" && prev.state !== "watched") patch.watchedAt = Date.now();
+  commit(id, patch);
+  const stamp = prev.state !== "watched" && state === "watched";
   if (stamp) playClick("stamp");
   updateVip();
+  renderStaffPick();
   const show = findShow(id);
   if (!show) return;
   if (!matches(show)) {
@@ -675,6 +795,8 @@ function setRating(id, star) {
     btn.classList.toggle("on", n <= rating);
     btn.setAttribute("aria-checked", String(rating > 0 && n === rating));
   });
+  const save = card.querySelector('[data-action="save-card"]');
+  if (save) save.classList.toggle("is-ready", rating > 0 || entry(id).state !== "unwatched");
 }
 
 function setNote(id, note) {
@@ -687,16 +809,41 @@ function syncSoundButton() {
   b.textContent = prefs.sound ? "เสียง: เปิด" : "เสียง: ปิด";
 }
 
+function syncThemeColor() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const theme = THEME_META[prefs.theme] || THEME_META.midnight;
+  if (meta) meta.setAttribute("content", prefs.dim ? theme.dim : theme.meta);
+}
+
+function applyTheme() {
+  const name = sanitizeTheme(prefs.theme);
+  prefs.theme = name;
+  document.documentElement.setAttribute("data-theme", name);
+  document.querySelectorAll('[data-action="theme"]').forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.theme === name));
+  });
+  syncThemeColor();
+}
+
+function setTheme(name) {
+  const next = sanitizeTheme(name);
+  if (prefs.theme === next) return;
+  prefs.theme = next;
+  persist();
+  applyTheme();
+  toast((THEME_META[next] && THEME_META[next].toast) || "เปลี่ยนธีมแล้ว");
+}
+
 function syncDimButton() {
   const b = document.getElementById("dimmer");
   b.setAttribute("aria-pressed", String(!!prefs.dim));
   b.textContent = prefs.dim ? "💡 เปิดไฟร้าน" : "🎬 โหมดปิดไฟโรงหนัง";
-  const theme = document.querySelector('meta[name="theme-color"]');
-  if (theme) theme.setAttribute("content", prefs.dim ? "#02030a" : "#070d1f");
+  syncThemeColor();
 }
 
 function applyPrefsToUI() {
   document.documentElement.classList.toggle("lights-out", !!prefs.dim);
+  applyTheme();
   syncDimButton();
   syncSoundButton();
   applyView();
@@ -741,6 +888,9 @@ function cancelSpin() {
 
 function openModal(id) {
   cancelSpin();
+  swipeToken += 1;
+  swipeBusy = false;
+  swipeDrag = null;
   lastFocus = document.activeElement;
   document.querySelectorAll(".modal-root").forEach((m) => {
     m.classList.remove("open");
@@ -843,6 +993,10 @@ function printTicket(show) {
     </div>
     <p class="ticket-pitch">${esc(show.notes || "")}</p>
     <p class="ticket-rule" lang="en">NO GHOSTS • NO JUMPSCARES</p>`;
+  const trailer = document.getElementById("ticket-trailer");
+  const appLink = document.getElementById("ticket-app");
+  if (trailer) trailer.href = trailerUrl(show);
+  if (appLink) appLink.href = platformUrl(show);
   const btn = document.getElementById("ticket-watch");
   btn.disabled = false;
   if (e.state === "watching") {
@@ -1024,6 +1178,7 @@ function saveCustom(ev) {
 function removeCustom(id) {
   customShows = customShows.filter((s) => s.id !== id);
   delete progress[id];
+  rentalBag = rentalBag.filter((x) => x !== id);
   persist();
   renderShelf();
   updateVip();
@@ -1061,11 +1216,12 @@ function editorDelete() {
 function exportPayload() {
   return {
     app: "aims-video-club",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     progress,
     customShows,
     prefs,
+    rentalBag,
   };
 }
 
@@ -1119,9 +1275,11 @@ function applyImport(data) {
     prefs.dim = !!data.prefs.dim;
     prefs.view = data.prefs.view === "tickets" ? "tickets" : "shelf";
     if (typeof data.prefs.memberName === "string") prefs.memberName = cleanMemberName(data.prefs.memberName);
+    if (typeof data.prefs.theme === "string") prefs.theme = sanitizeTheme(data.prefs.theme);
     applyPrefsToUI();
     renderMemberName();
   }
+  rentalBag = sanitizeBag(data.rentalBag).filter((id) => findShow(id));
   persist();
   renderShelf();
   updateVip();
@@ -1156,6 +1314,8 @@ function wipeData() {
   }
   progress = {};
   customShows = [];
+  rentalBag = [];
+  staffKey = "";
   persist();
   btn.dataset.confirm = "";
   btn.textContent = "ล้างข้อมูลในเครื่องนี้";
@@ -1318,6 +1478,930 @@ function onPosterLoad(e) {
   if (frame) frame.classList.add("is-loaded");
 }
 
+function hasGenre(show, names) {
+  const genresOfShow = show.genres || [];
+  return names.some((name) => genresOfShow.includes(name));
+}
+
+function episodeTotal(show) {
+  const nums = [];
+  const re = /(\d+)\s*ตอน/g;
+  const text = String(show.episodes || "");
+  let match = re.exec(text);
+  while (match) {
+    nums.push(Number(match[1]));
+    match = re.exec(text);
+  }
+  if (!nums.length) return 0;
+  return Math.max.apply(null, nums);
+}
+
+function moodHit(show) {
+  if (entry(show.id).state !== "unwatched") return false;
+  if (filters.mood === "laugh") return hasGenre(show, ["ตลกปั่นๆ", "ซิตคอม"]);
+  if (filters.mood === "brain") return hasGenre(show, ["สืบสวน-หักมุม", "ทนาย-ชิงไหวชิงพริบ"]);
+  if (filters.mood === "anime") return hasGenre(show, ["อนิเมะ"]);
+  if (filters.mood === "marathon") {
+    return String(show.status).includes("น่าดูมาก") || hasGenre(show, ["ดราม่าเข้มข้น", "แอ็กชัน", "การเมือง-ย้อนยุค"]);
+  }
+  if (filters.mood === "bite") {
+    if (hasGenre(show, ["ซิตคอม", "อนิเมะ"])) return true;
+    if (!hasGenre(show, ["ตลกปั่นๆ"])) return false;
+    const mins = String(show.episodes || "").match(/(\d+)\s*นาที/);
+    const shortMins = !!(mins && Number(mins[1]) <= 30);
+    const total = episodeTotal(show);
+    return shortMins || (total > 0 && total <= 16);
+  }
+  return false;
+}
+
+function applyMood(id) {
+  if (!MOOD_LABEL[id]) return;
+  if (filters.mood === id) {
+    clearFilters();
+    return;
+  }
+  filters.q = "";
+  filters.watch = "unwatched";
+  filters.platforms.clear();
+  filters.priorities.clear();
+  filters.eras.clear();
+  filters.thai.clear();
+  filters.genres.clear();
+  filters.mood = id;
+  const search = document.getElementById("search");
+  if (search) search.value = "";
+  document.querySelectorAll("[data-filter]").forEach((b) => {
+    const on = b.dataset.filter === "watch" && b.dataset.value === "unwatched";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  syncMoodPills();
+  renderShelf();
+  const count = document.getElementById("match-count");
+  if (count) count.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function cleanSearchTitle(show) {
+  const title = String(show.title || "").replace(/\s+/g, " ").trim();
+  const wrapped = title.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (!wrapped) return title;
+  const outer = wrapped[1].trim();
+  const inner = wrapped[2].trim();
+  const thai = /[\u0E00-\u0E7F]/;
+  if (outer && !thai.test(outer)) return outer;
+  if (inner && !thai.test(inner)) return inner;
+  return outer || title;
+}
+
+function trailerUrl(show) {
+  const q = `${cleanSearchTitle(show)} official trailer`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
+function platformUrl(show) {
+  const title = cleanSearchTitle(show);
+  const q = encodeURIComponent(title);
+  if (show.platform === "Netflix") return `https://www.netflix.com/search?q=${q}`;
+  if (show.platform === "Disney+") return `https://www.hotstar.com/th/explore?search_query=${q}`;
+  if (show.platform === "iQIYI") return `https://www.iq.com/search?query=${q}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(`${title} ${show.platform || ""}`.trim())}`;
+}
+
+function quickRow(show, e) {
+  const inBag = rentalBag.includes(show.id);
+  const ready = e.state !== "unwatched" || e.rating > 0;
+  return `<div class="quick-row">
+    <a class="mini-link" href="${esc(trailerUrl(show))}" target="_blank" rel="noopener noreferrer">▶ ตัวอย่าง</a>
+    <a class="mini-link" href="${esc(platformUrl(show))}" target="_blank" rel="noopener noreferrer">📺 เปิดในแอป</a>
+    <button type="button" class="mini-btn${ready ? " is-ready" : ""}" data-action="save-card" data-id="${esc(show.id)}">📸 การ์ดรีวิว</button>
+    <button type="button" class="mini-btn${inBag ? " is-on" : ""}" data-action="bag-toggle" data-id="${esc(show.id)}" aria-pressed="${inBag ? "true" : "false"}">${inBag ? "✓ อยู่ในตะกร้า" : "📼 ใส่ตะกร้า"}</button>
+  </div>`;
+}
+
+function episodeHTML(show, e) {
+  if (e.state !== "watching") return "";
+  const season = e.season || 1;
+  const episode = e.episode || 1;
+  return `<div class="ep-track">
+    <p class="ep-now">คั่นไว้ SS ${season} • EP ${episode}</p>
+    <label>SS <input type="number" min="1" max="99" inputmode="numeric" data-action="ep-season" data-id="${esc(show.id)}" value="${season}" aria-label="ซีซัน"></label>
+    <label>EP <input type="number" min="1" max="999" inputmode="numeric" data-action="ep-episode" data-id="${esc(show.id)}" value="${episode}" aria-label="ตอน"></label>
+    <button type="button" class="ep-step" data-action="ep-dec" data-id="${esc(show.id)}" aria-label="ลด 1 ตอน">-1</button>
+    <button type="button" class="ep-step ep-inc" data-action="ep-inc" data-id="${esc(show.id)}">+1 ตอน</button>
+  </div>`;
+}
+
+function readBookmark(id) {
+  const saved = entry(id);
+  let season = saved.season || 1;
+  let episode = saved.episode || 1;
+  const card = shelf.querySelector(`[data-id="${cssAttr(id)}"]`);
+  if (!card) return { season, episode };
+  const seasonInput = card.querySelector('[data-action="ep-season"]');
+  const episodeInput = card.querySelector('[data-action="ep-episode"]');
+  season = clampField(seasonInput && seasonInput.value, 1, 99, season);
+  episode = clampField(episodeInput && episodeInput.value, 1, 999, episode);
+  return { season, episode };
+}
+
+function clampField(value, min, max, fallback) {
+  if (value == null || String(value).trim() === "") return fallback;
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function paintBookmark(id, season, episode) {
+  const card = shelf.querySelector(`[data-id="${cssAttr(id)}"]`);
+  if (!card) return;
+  const seasonInput = card.querySelector('[data-action="ep-season"]');
+  const episodeInput = card.querySelector('[data-action="ep-episode"]');
+  const label = card.querySelector(".ep-now");
+  if (seasonInput) seasonInput.value = String(season);
+  if (episodeInput) {
+    episodeInput.value = String(episode);
+    episodeInput.classList.remove("pop");
+    void episodeInput.offsetWidth;
+    episodeInput.classList.add("pop");
+  }
+  if (label) label.textContent = `คั่นไว้ SS ${season} • EP ${episode}`;
+}
+
+function setBookmark(id) {
+  const cur = readBookmark(id);
+  commit(id, { season: cur.season, episode: cur.episode });
+  paintBookmark(id, cur.season, cur.episode);
+}
+
+function bumpEpisode(id, delta) {
+  const cur = readBookmark(id);
+  const episode = clampField(cur.episode + delta, 1, 999, 1);
+  commit(id, { state: "watching", season: cur.season, episode });
+  paintBookmark(id, cur.season, episode);
+  playClick("tick");
+}
+
+function localDateKey(date) {
+  const dt = date || new Date();
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const day = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function hashString(value) {
+  let h = 2166136261;
+  const text = String(value);
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pickStaffShow() {
+  if (!catalog.length) return null;
+  const day = localDateKey();
+  const curated = catalog.filter((s) => String(s.status).includes("น่าดูมาก") && entry(s.id).state === "unwatched");
+  const pool = curated.length ? curated : catalog.filter((s) => entry(s.id).state === "unwatched");
+  if (!pool.length) return null;
+  const ranked = pool.slice().sort((a, b) => {
+    const ha = hashString(`${day}|${a.id}`);
+    const hb = hashString(`${day}|${b.id}`);
+    return ha - hb || (a.id < b.id ? -1 : 1);
+  });
+  return ranked[0];
+}
+
+function renderStaffPick() {
+  const root = document.getElementById("staff-pick");
+  if (!root) return;
+  const show = pickStaffShow();
+  const day = localDateKey();
+  const key = show ? `${day}|${show.id}|${rentalBag.includes(show.id) ? 1 : 0}|${entry(show.id).state}` : "none";
+  if (key === staffKey && root.innerHTML) return;
+  staffKey = key;
+  if (!show) {
+    root.hidden = true;
+    root.innerHTML = "";
+    return;
+  }
+  const parts = day.split("-");
+  const pretty = `${parts[2]}/${parts[1]}/${parts[0]}`;
+  const inBag = rentalBag.includes(show.id);
+  const url = safePosterUrl(show.posterUrl);
+  const thumb = `<span class="mono" aria-hidden="true">${esc(monogram(show.title))}</span>${url ? `<img class="poster-img" src="${esc(url)}" alt="" width="92" height="138">` : '<span class="vhs-mark" aria-hidden="true">VHS</span>'}`;
+  root.hidden = false;
+  root.innerHTML = `
+    <p class="staff-kicker">🎞️ แผ่นแนะนำประจำวัน • ${pretty}</p>
+    <div class="staff-body">
+      <div class="${coverFrameClass(show, "staff-thumb")}" style="background:${coverCSS(show)}">${thumb}</div>
+      <div class="staff-copy">
+        <h3>${esc(show.title)}</h3>
+        <p><span class="pf-badge ${platformClass(show.platform)}">${esc(show.platform)}</span></p>
+        <p class="staff-pitch">${esc(show.notes || "แผ่นคัดของวันนี้ ไม่มีสปอยล์")}</p>
+        <div class="staff-actions">
+          <button type="button" class="btn" data-action="bag-toggle" data-id="${esc(show.id)}" aria-pressed="${inBag ? "true" : "false"}">${inBag ? "✓ อยู่ในตะกร้า" : "📼 ใส่ตะกร้า"}</button>
+          <button type="button" class="btn btn-gold" data-action="staff-watch" data-id="${esc(show.id)}">▶ เริ่มดูเลย</button>
+          <a class="btn" href="${esc(trailerUrl(show))}" target="_blank" rel="noopener noreferrer">ดูตัวอย่าง</a>
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateBagUI() {
+  const n = rentalBag.length;
+  const fab = document.getElementById("bag-fab");
+  const desk = document.getElementById("open-bag");
+  if (fab) {
+    fab.hidden = n < 1;
+    fab.textContent = `📼 ตะกร้าคืนนี้ (${n})`;
+  }
+  if (desk) desk.textContent = n ? `📼 ตะกร้าคืนนี้ (${n})` : "📼 ตะกร้าคืนนี้";
+  document.body.classList.toggle("has-bag", n > 0);
+}
+
+function refreshBagButtons(id) {
+  const inBag = rentalBag.includes(id);
+  document.querySelectorAll(`[data-action="bag-toggle"][data-id="${cssAttr(id)}"]`).forEach((b) => {
+    b.setAttribute("aria-pressed", inBag ? "true" : "false");
+    b.textContent = inBag ? "✓ อยู่ในตะกร้า" : "📼 ใส่ตะกร้า";
+    b.classList.toggle("is-on", inBag);
+  });
+}
+
+function toggleBag(id) {
+  if (!findShow(id)) return;
+  if (rentalBag.includes(id)) removeFromBag(id);
+  else addToBag(id);
+}
+
+function addToBag(id, opts) {
+  const options = opts || {};
+  if (!findShow(id) || rentalBag.includes(id)) return false;
+  rentalBag.push(id);
+  persist();
+  if (options.fromSwipe) swipeAdded += 1;
+  updateBagUI();
+  refreshBagButtons(id);
+  renderStaffPick();
+  if (!document.getElementById("modal-bag").hidden) renderBag();
+  if (!options.quiet) {
+    toast("ใส่ตะกร้าคืนนี้แล้ว");
+    playClick("tick");
+  }
+  return true;
+}
+
+function removeFromBag(id) {
+  if (!rentalBag.includes(id)) return;
+  rentalBag = rentalBag.filter((x) => x !== id);
+  persist();
+  updateBagUI();
+  refreshBagButtons(id);
+  renderStaffPick();
+  if (!document.getElementById("modal-bag").hidden) renderBag();
+  toast("เอาออกจากตะกร้าแล้ว");
+}
+
+function clearBag() {
+  if (!rentalBag.length) {
+    toast("ตะกร้าว่างอยู่");
+    return;
+  }
+  rentalBag = [];
+  persist();
+  staffKey = "";
+  updateBagUI();
+  renderShelf();
+  renderBag();
+  toast("ล้างตะกร้าแล้ว");
+}
+
+function renderBag() {
+  const body = document.getElementById("bag-body");
+  if (!body) return;
+  if (!rentalBag.length) {
+    body.innerHTML = '<p class="dialog-copy">ตะกร้ายังว่าง หยิบแผ่นจากชั้นวางหรือโหมดปัดเลือกได้เลย</p>';
+    return;
+  }
+  body.innerHTML = rentalBag.map((id, index) => {
+    const show = findShow(id);
+    if (!show) return "";
+    const state = entry(id).state;
+    const stateLabel = state === "watching" ? "กำลังดู" : state === "watched" ? "ดูจบแล้ว" : "ยังไม่ได้ดู";
+    return `<article class="bag-row">
+      <p class="bag-title"><span class="bag-index">${index + 1}</span> ${esc(show.title)}</p>
+      <p class="bag-meta">${esc(show.platform)} • ${stateLabel}</p>
+      <div class="bag-actions">
+        <button type="button" class="btn btn-gold" data-action="bag-watch" data-id="${esc(id)}">เริ่มดู (ตั้งเป็นกำลังดู)</button>
+        <button type="button" class="btn" data-action="bag-remove" data-id="${esc(id)}">ลบออก</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function openBag() {
+  openModal("modal-bag");
+  renderBag();
+}
+
+function bagWatch(id) {
+  setStatus(id, "watching");
+  if (!document.getElementById("modal-bag").hidden) renderBag();
+}
+
+function spinFromBag() {
+  const ids = rentalBag.filter((id) => findShow(id));
+  if (!ids.length) {
+    toast("ตะกร้าว่างอยู่");
+    return;
+  }
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  const show = findShow(id);
+  openModal("modal-slot");
+  document.getElementById("pool-label").textContent = `สุ่มจากตะกร้าคืนนี้ ${ids.length} แผ่น`;
+  document.getElementById("reel-prev").textContent = "";
+  document.getElementById("reel-next").textContent = "";
+  document.getElementById("reel-cur").textContent = show.title;
+  document.getElementById("reel").classList.remove("spinning");
+  resetTicket();
+  printTicket(show);
+  playClick("print");
+  document.getElementById("reel-status").textContent = `สุ่มได้ ${show.title}`;
+}
+
+function shuffle(list) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function swipePool() {
+  const all = allShows();
+  const base = filterActive() ? all.filter(matches) : all;
+  return base.filter((s) => entry(s.id).state === "unwatched");
+}
+
+function swipeCardHTML(show, index) {
+  const url = safePosterUrl(show.posterUrl);
+  const img = url ? `<img class="poster-img" src="${esc(url)}" alt="" draggable="false">` : "";
+  const cls = index === 0 ? "swipe-card top" : "swipe-card back";
+  return `<article class="${cls}" data-id="${esc(show.id)}" style="background:${coverCSS(show)}">
+    ${img}
+    <span class="swipe-hint yes">ใส่ตะกร้า</span>
+    <span class="swipe-hint no">ข้าม</span>
+    <div class="swipe-shade">
+      <span class="pf-badge ${platformClass(show.platform)}">${esc(show.platform)}</span>
+      <h3>${esc(show.title)}</h3>
+      <p>${esc((show.genres || []).slice(0, 3).join(" • "))}</p>
+    </div>
+  </article>`;
+}
+
+function bindSwipeCard(card) {
+  const start = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    swipeDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = "none";
+  };
+  const move = (e) => {
+    if (!swipeDrag || swipeDrag.id !== e.pointerId) return;
+    swipeDrag.dx = e.clientX - swipeDrag.x;
+    swipeDrag.dy = e.clientY - swipeDrag.y;
+    const rot = Math.max(-16, Math.min(16, swipeDrag.dx / 14));
+    card.style.transform = `translate(${swipeDrag.dx}px, ${swipeDrag.dy * 0.35}px) rotate(${rot}deg)`;
+    card.classList.toggle("show-yes", swipeDrag.dx > 36);
+    card.classList.toggle("show-no", swipeDrag.dx < -36);
+  };
+  const end = (e) => {
+    if (!swipeDrag || swipeDrag.id !== e.pointerId) return;
+    const dx = swipeDrag.dx;
+    swipeDrag = null;
+    if (dx > 88) actSwipe("bag");
+    else if (dx < -88) actSwipe("skip");
+    else {
+      card.style.transition = "transform .2s ease";
+      card.style.transform = "";
+      card.classList.remove("show-yes", "show-no");
+    }
+  };
+  card.addEventListener("pointerdown", start);
+  card.addEventListener("pointermove", move);
+  card.addEventListener("pointerup", end);
+  card.addEventListener("pointercancel", end);
+}
+
+function renderSwipe() {
+  const stage = document.getElementById("swipe-stage");
+  const label = document.getElementById("swipe-count");
+  if (!stage || !label) return;
+  const left = swipeDeck.length;
+  label.textContent = left
+    ? `เหลือ ${left} แผ่น • ใส่ตะกร้าแล้ว ${swipeAdded} เรื่อง`
+    : `ครบชุดนี้แล้ว • ใส่ตะกร้าแล้ว ${swipeAdded} เรื่อง`;
+  if (!left) {
+    const msg = filterActive() ? "ไม่มีแผ่นที่ยังไม่ได้ดูในชุดตัวกรองนี้" : "ไม่มีแผ่นที่ยังไม่ได้ดูแล้ว";
+    stage.innerHTML = `<div class="swipe-empty"><p>${msg}</p><button type="button" class="btn btn-gold" data-action="open-bag">เปิดตะกร้าคืนนี้</button></div>`;
+    return;
+  }
+  const cards = swipeDeck.slice(0, 2);
+  const back = cards[1] ? swipeCardHTML(cards[1], 1) : "";
+  stage.innerHTML = `${back}${swipeCardHTML(cards[0], 0)}`;
+  const top = stage.querySelector(".swipe-card.top");
+  if (top) bindSwipeCard(top);
+}
+
+function openSwipe() {
+  swipeDeck = shuffle(swipePool());
+  swipeAdded = 0;
+  swipeBusy = false;
+  swipeDrag = null;
+  openModal("modal-swipe");
+  renderSwipe();
+}
+
+function actSwipe(action) {
+  if (swipeBusy || !swipeDeck.length) return;
+  const show = swipeDeck[0];
+  const token = swipeToken;
+  const card = document.querySelector("#swipe-stage .swipe-card.top");
+  swipeBusy = true;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (card && !reduce) {
+    card.style.transition = "transform .26s ease, opacity .26s ease";
+    if (action === "skip") card.style.transform = "translateX(-120%) rotate(-16deg)";
+    else if (action === "bag") card.style.transform = "translateX(120%) rotate(16deg)";
+    else card.style.transform = "translateY(-110%) rotate(-4deg)";
+    card.style.opacity = "0";
+  }
+  window.setTimeout(() => {
+    swipeBusy = false;
+    if (token !== swipeToken) return;
+    swipeDeck.shift();
+    if (action === "bag") addToBag(show.id, { quiet: true, fromSwipe: true });
+    if (action === "watch") setStatus(show.id, "watching");
+    renderSwipe();
+    updateBagUI();
+  }, card && !reduce ? 240 : 0);
+}
+
+function badgeStats() {
+  const counts = tally();
+  const watchedShows = catalog.filter((s) => entry(s.id).state === "watched");
+  return {
+    watched: counts.watched,
+    rated: counts.rated,
+    genreCount(names) {
+      return watchedShows.filter((show) => hasGenre(show, names)).length;
+    },
+  };
+}
+
+function unlockedBadges() {
+  const stats = badgeStats();
+  return BADGES.filter((badge) => badge.test(stats));
+}
+
+function checkBadges() {
+  const list = unlockedBadges();
+  const pill = document.getElementById("badge-pill");
+  if (pill) pill.textContent = `🏅 ${list.length} / ${BADGES.length} เหรียญ`;
+  if (!badgesReady || !badgeSeen) return;
+  const fresh = list.filter((badge) => !badgeSeen.has(badge.id));
+  if (fresh.length === 1) {
+    toast(`ปลดล็อกเหรียญ ${fresh[0].icon} ${fresh[0].name}`);
+    playClick("stamp");
+  } else if (fresh.length > 1) {
+    toast(`ปลดล็อก ${fresh.length} เหรียญ: ${fresh.map((badge) => `${badge.icon} ${badge.name}`).join(", ")}`);
+    playClick("stamp");
+  }
+  badgeSeen = new Set(list.map((badge) => badge.id));
+}
+
+function primeBadges() {
+  badgeSeen = new Set(unlockedBadges().map((badge) => badge.id));
+  badgesReady = true;
+}
+
+function favoriteShows() {
+  const rows = allShows().map((show) => ({ show, e: entry(show.id) }));
+  const rated = rows.filter((row) => row.e.rating > 0).sort((a, b) => (
+    b.e.rating - a.e.rating || (b.e.watchedAt || 0) - (a.e.watchedAt || 0) || a.show.title.localeCompare(b.show.title, "th")
+  ));
+  const watchedOnly = rows.filter((row) => row.e.state === "watched" && !row.e.rating).sort((a, b) => (
+    (b.e.watchedAt || 0) - (a.e.watchedAt || 0) || a.show.title.localeCompare(b.show.title, "th")
+  ));
+  return rated.concat(watchedOnly).slice(0, 5);
+}
+
+function genreBreakdown() {
+  const counts = new Map();
+  catalog.forEach((show) => {
+    if (entry(show.id).state !== "watched") return;
+    (show.genres || []).forEach((genre) => counts.set(genre, (counts.get(genre) || 0) + 1));
+  });
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "th")).slice(0, 5);
+}
+
+function barRow(label, count, max, color) {
+  const width = max ? Math.max(6, Math.round((count / max) * 100)) : 0;
+  const fill = count ? width : 0;
+  const style = color ? ` style="width:${fill}%;background:${color}"` : ` style="width:${fill}%"`;
+  return `<div class="w-line"><div class="w-label"><span>${esc(label)}</span><strong>${count}</strong></div><div class="w-bar"><i${style}></i></div></div>`;
+}
+
+function renderWrapped() {
+  const body = document.getElementById("wrapped-body");
+  if (!body) return;
+  const counts = tally();
+  const rank = rankFor(counts.watched);
+  const unlocked = unlockedBadges();
+  const unlockedIds = new Set(unlocked.map((badge) => badge.id));
+  const genres = genreBreakdown();
+  const genreMax = genres.reduce((max, row) => Math.max(max, row[1]), 1);
+  const platforms = [
+    ["Netflix", 0, "#e50914"],
+    ["Disney+", 0, "#1d4bff"],
+    ["iQIYI", 0, "#0c9a68"],
+  ];
+  catalog.forEach((show) => {
+    if (entry(show.id).state !== "watched") return;
+    const row = platforms.find((item) => item[0] === show.platform);
+    if (row) row[1] += 1;
+  });
+  const platformMax = platforms.reduce((max, row) => Math.max(max, row[1]), 1);
+  const favs = favoriteShows();
+  const avgText = counts.rated ? counts.avg.toFixed(1) : "-";
+  const cheer = QUIPS[rank.name] || "ยินดีต้อนรับเข้าคลับ";
+  const favHtml = favs.length ? favs.map((row, index) => {
+    const url = safePosterUrl(row.show.posterUrl);
+    const thumb = url
+      ? `<img src="${esc(url)}" alt="">`
+      : `<span class="fav-swatch" style="background:${coverCSS(row.show)}"></span>`;
+    const stars = row.e.rating ? `${"★".repeat(row.e.rating)}${"☆".repeat(5 - row.e.rating)}` : "ดูจบแล้ว";
+    return `<div class="fav-row">${thumb}<div class="fav-copy"><strong>${index + 1}. ${esc(row.show.title)}</strong><span>${stars}</span></div></div>`;
+  }).join("") : '<p class="dialog-copy">ให้ดาวหรือดูจบ แล้วแผ่นโปรดจะขึ้นที่นี่</p>';
+  const genreHtml = genres.length
+    ? genres.map(([label, count]) => barRow(label, count, genreMax)).join("")
+    : '<p class="dialog-copy">ดูจบเรื่องแรก แล้วแถบแนวจะโชว์ที่นี่</p>';
+  const badgeCards = (list, locked) => list.map((badge) => (
+    `<article class="badge-card${locked ? " is-locked" : ""}"><strong>${badge.icon} ${esc(badge.name)}</strong><span>${esc(badge.hint)}</span></article>`
+  )).join("");
+  const locked = BADGES.filter((badge) => !unlockedIds.has(badge.id));
+  body.innerHTML = `
+    <p class="wrapped-name">${esc(memberName())}</p>
+    <p class="wrapped-rank">${esc(rank.name)}</p>
+    <p class="wrapped-cheer">${esc(cheer)}</p>
+    <div class="stat-grid">
+      <div class="stat-box"><strong>${counts.watched} / ${counts.total}</strong><span>ดูจบแล้ว</span></div>
+      <div class="stat-box"><strong>${counts.watching}</strong><span>กำลังดู</span></div>
+      <div class="stat-box"><strong>${avgText}</strong><span>ดาวเฉลี่ย</span></div>
+      <div class="stat-box"><strong>${unlocked.length} / ${BADGES.length}</strong><span>เหรียญตราสมาชิก</span></div>
+    </div>
+    <section class="wrapped-block"><h3>แนวที่ดูจบมากสุด</h3>${genreHtml}</section>
+    <section class="wrapped-block"><h3>แพลตฟอร์มที่ดูจบ</h3>${platforms.map((row) => barRow(row[0], row[1], platformMax, row[2])).join("")}</section>
+    <section class="wrapped-block"><h3>แผ่นโปรด 5 อันดับ</h3>${favHtml}</section>
+    <section class="wrapped-block"><h3>เหรียญที่ปลดแล้ว</h3>${unlocked.length ? `<div class="badge-grid">${badgeCards(unlocked, false)}</div>` : '<p class="dialog-copy">ยังไม่มีเหรียญ ดูจบเรื่องแรกเพื่อรับลูกค้าหน้าใหม่</p>'}</section>
+    <section class="wrapped-block"><h3>เหรียญที่ยังล็อก</h3>${locked.length ? `<div class="badge-grid">${badgeCards(locked, true)}</div>` : '<p class="dialog-copy">ครบทุกเหรียญแล้ว เจ้าของโรงหนังตัวจริง</p>'}</section>`;
+}
+
+function openWrapped() {
+  openModal("modal-wrapped");
+  renderWrapped();
+}
+
+function themePaint() {
+  const cs = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => {
+    const value = (cs.getPropertyValue(name) || "").trim();
+    return value || fallback;
+  };
+  return {
+    ink: pick("--ink", "#07111f"),
+    navy: pick("--navy", "#10182e"),
+    gold: pick("--gold", "#f0c14b"),
+    gold2: pick("--gold-2", "#ffe7a8"),
+    blue: pick("--blue", "#4cc3ff"),
+    text: pick("--text", "#eef3ff"),
+    cream: pick("--cream", "#f6efe2"),
+    muted: pick("--muted", "#c5d4ee"),
+  };
+}
+
+function hexToRgba(hex, alpha) {
+  const h = String(hex || "").replace("#", "").trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return `rgba(255,255,255,${alpha})`;
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapLines(ctx, text, max) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (!raw) return [];
+  const words = raw.split(" ");
+  const lines = [];
+  let line = words[0];
+  for (let i = 1; i < words.length; i += 1) {
+    const next = `${line} ${words[i]}`;
+    if (ctx.measureText(next).width <= max) line = next;
+    else {
+      lines.push(line);
+      line = words[i];
+    }
+  }
+  lines.push(line);
+  const broken = [];
+  lines.forEach((ln) => {
+    if (ctx.measureText(ln).width <= max) {
+      broken.push(ln);
+      return;
+    }
+    let buf = "";
+    for (const ch of ln) {
+      const next = buf + ch;
+      if (ctx.measureText(next).width <= max) buf = next;
+      else {
+        if (buf) broken.push(buf);
+        buf = ch;
+      }
+    }
+    if (buf) broken.push(buf);
+  });
+  return broken;
+}
+
+function drawStar(ctx, cx, cy, r, fill) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? r : r * 0.42;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function drawCoverImage(ctx, img, x, y, w, h) {
+  const ir = img.naturalWidth / img.naturalHeight;
+  const r = w / h;
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (ir > r) {
+    sw = img.naturalHeight * r;
+    sx = (img.naturalWidth - sw) / 2;
+  } else {
+    sh = img.naturalWidth / r;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawStamp(ctx, cx, cy) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.3);
+  ctx.strokeStyle = "rgba(176, 28, 42, .95)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 62, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 50, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(176, 28, 42, .95)";
+  ctx.font = '700 18px "Space Grotesk", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText("ADMIT", 0, -2);
+  ctx.fillText("ONE", 0, 20);
+  ctx.restore();
+}
+
+function loadCorsImage(url) {
+  return new Promise((resolve) => {
+    if (!url) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), 4500);
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      clearTimeout(timer);
+      finish(img.naturalWidth ? img : null);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish(null);
+    };
+    img.src = url;
+  });
+}
+
+function canvasToBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("empty"));
+      }, "image/png");
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+function drawCinemaCard(ctx, show, poster) {
+  const c = themePaint();
+  const w = 1080;
+  const h = 1350;
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, c.navy);
+  bg.addColorStop(1, c.ink);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  const glow = ctx.createRadialGradient(540, 220, 40, 540, 360, 640);
+  glow.addColorStop(0, hexToRgba(c.blue, 0.34));
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(0,0,0,.45)";
+  for (let y = 40; y < h - 24; y += 48) {
+    roundRect(ctx, 24, y, 26, 16, 4);
+    ctx.fill();
+    roundRect(ctx, w - 50, y, 26, 16, 4);
+    ctx.fill();
+  }
+  ctx.strokeStyle = c.gold;
+  ctx.lineWidth = 6;
+  roundRect(ctx, 72, 36, w - 144, h - 72, 28);
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.fillStyle = c.gold;
+  ctx.font = '400 72px "Bebas Neue", Impact, sans-serif';
+  ctx.fillText("AIM'S VIDEO CLUB", w / 2, 118);
+  ctx.fillStyle = c.gold2;
+  ctx.font = '700 20px "Space Grotesk", sans-serif';
+  ctx.fillText("ADMIT ONE   •   NOW SHOWING", w / 2, 156);
+
+  const px = 300;
+  const py = 186;
+  const pw = 480;
+  const ph = 620;
+  roundRect(ctx, px - 8, py - 8, pw + 16, ph + 16, 22);
+  ctx.fillStyle = c.gold;
+  ctx.fill();
+  ctx.save();
+  roundRect(ctx, px, py, pw, ph, 16);
+  ctx.clip();
+  if (poster && poster.naturalWidth) drawCoverImage(ctx, poster, px, py, pw, ph);
+  else {
+    const panel = ctx.createLinearGradient(px, py, px + pw, py + ph);
+    panel.addColorStop(0, c.navy);
+    panel.addColorStop(1, c.ink);
+    ctx.fillStyle = panel;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = "rgba(255,255,255,.18)";
+    ctx.font = '400 240px "Bebas Neue", Impact, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(monogram(show.title), px + pw / 2, py + ph / 2 + 70);
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.font = '400 54px "Bebas Neue", Impact, sans-serif';
+    ctx.fillText("VHS", px + pw / 2, py + ph - 48);
+  }
+  ctx.restore();
+
+  const plat = String(show.platform || "");
+  ctx.font = '700 22px "Space Grotesk", sans-serif';
+  const platW = Math.min(240, Math.ceil(ctx.measureText(plat).width) + 36);
+  roundRect(ctx, px + 16, py + 16, platW, 40, 20);
+  ctx.fillStyle = show.platform === "Netflix" ? "#e50914" : show.platform === "Disney+" ? "#1d4bff" : show.platform === "iQIYI" ? "#0c9a68" : "#243044";
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.fillText(plat, px + 16 + platW / 2, py + 44);
+  drawStamp(ctx, px + pw - 36, py + 78);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = c.text;
+  ctx.font = '700 40px "IBM Plex Sans Thai", sans-serif';
+  const titleLines = wrapLines(ctx, show.title, 880).slice(0, 2);
+  let ty = 868;
+  titleLines.forEach((line) => {
+    ctx.fillText(line, w / 2, ty);
+    ty += 48;
+  });
+  const genreLine = (show.genres || []).slice(0, 4).join("   •   ");
+  if (genreLine) {
+    ctx.font = '600 22px "IBM Plex Sans Thai", sans-serif';
+    ctx.fillStyle = c.gold2;
+    const genreLines = wrapLines(ctx, genreLine, 880).slice(0, 2);
+    genreLines.forEach((line) => {
+      ctx.fillText(line, w / 2, ty);
+      ty += 30;
+    });
+  }
+  const rating = entry(show.id).rating || 0;
+  const starY = ty + 16;
+  for (let i = 0; i < 5; i += 1) {
+    drawStar(ctx, w / 2 - 92 + i * 46, starY, 16, i < rating ? c.gold : "rgba(255,255,255,.28)");
+  }
+  ty = starY + 46;
+  const personal = entry(show.id);
+  const noteSource = (personal.note || show.notes || "ไม่มีสปอยล์ เปิดเครื่องแล้วนั่งให้สบาย").replace(/\s+/g, " ").trim();
+  ctx.font = '500 24px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillStyle = c.cream;
+  const noteLines = wrapLines(ctx, noteSource, 860).slice(0, 2);
+  noteLines.forEach((line) => {
+    ctx.fillText(line, w / 2, ty);
+    ty += 34;
+  });
+
+  ctx.fillStyle = c.ink;
+  for (let x = 110; x < w - 90; x += 28) {
+    ctx.beginPath();
+    ctx.arc(x, 1216, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = c.gold;
+  ctx.font = '700 26px "Space Grotesk", sans-serif';
+  ctx.fillText("AIM'S VIDEO CLUB  •  ADMIT ONE", w / 2, 1264);
+  const when = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
+  ctx.fillStyle = c.text;
+  ctx.font = '600 22px "IBM Plex Sans Thai", sans-serif';
+  ctx.fillText(`สมาชิก ${memberName()}  •  ${when}`, w / 2, 1304);
+}
+
+async function renderCardBlob(show, poster) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext("2d");
+  drawCinemaCard(ctx, show, poster);
+  return canvasToBlob(canvas);
+}
+
+async function saveTicketFor(show, btn) {
+  if (!show) return;
+  if (btn) btn.disabled = true;
+  toast("กำลังวาดรูปตั๋ว...");
+  try {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (err) { /* fallback font is fine */ }
+    }
+    const poster = await loadCorsImage(safePosterUrl(show.posterUrl));
+    let blob = null;
+    try {
+      blob = await renderCardBlob(show, poster);
+    } catch (err) {
+      blob = null;
+    }
+    if (!blob) blob = await renderCardBlob(show, null);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "aims-video-club-ticket.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    playClick("print");
+    toast("บันทึกรูปตั๋วแล้ว");
+  } catch (err) {
+    toast("บันทึกรูปไม่สำเร็จ ลองอีกครั้ง");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function onClick(e) {
   const closer = e.target.closest("[data-close]");
   if (closer) {
@@ -1356,6 +2440,24 @@ function onClick(e) {
   else if (action === "save-member") saveMember();
   else if (action === "cancel-member") renderMemberName();
   else if (action === "share-club") shareClub();
+  else if (action === "theme") setTheme(btn.dataset.theme);
+  else if (action === "mood") applyMood(btn.dataset.mood);
+  else if (action === "open-wrapped") openWrapped();
+  else if (action === "open-swipe") openSwipe();
+  else if (action === "open-bag") openBag();
+  else if (action === "save-ticket") saveTicketFor(findShow(landedId), btn);
+  else if (action === "save-card") saveTicketFor(findShow(btn.dataset.id), btn);
+  else if (action === "bag-toggle") toggleBag(btn.dataset.id);
+  else if (action === "bag-remove") removeFromBag(btn.dataset.id);
+  else if (action === "bag-watch") bagWatch(btn.dataset.id);
+  else if (action === "bag-clear") clearBag();
+  else if (action === "bag-spin") spinFromBag();
+  else if (action === "swipe-skip") actSwipe("skip");
+  else if (action === "swipe-bag") actSwipe("bag");
+  else if (action === "swipe-watch") actSwipe("watch");
+  else if (action === "staff-watch") setStatus(btn.dataset.id, "watching");
+  else if (action === "ep-inc") bumpEpisode(btn.dataset.id, 1);
+  else if (action === "ep-dec") bumpEpisode(btn.dataset.id, -1);
 }
 
 async function boot() {
@@ -1368,6 +2470,10 @@ async function boot() {
     meta = data;
     const ids = new Set(catalog.map((s) => s.id));
     customShows = customShows.filter((s) => !ids.has(s.id));
+    customShows.forEach((s) => ids.add(s.id));
+    const bagBefore = rentalBag.length;
+    rentalBag = rentalBag.filter((id) => ids.has(id));
+    if (rentalBag.length !== bagBefore) persist();
     catalogIndex = new Map(catalog.map((s, i) => [s.id, i]));
     priorities = prefer(catalog.map((s) => s.status), ["น่าดูมาก", "อยู่ใน Watchlist", "ลองเปิดใจ", "พักไว้ก่อน"]);
     eras = prefer(catalog.map((s) => s.era), ["ของใหม่", "ยุคกลาง", "คลาสสิก"]);
@@ -1384,6 +2490,7 @@ async function boot() {
     renderTicks();
     updateVip();
     renderShelf();
+    primeBadges();
     startNowShowing();
     if (data.updatedAt) {
       document.getElementById("foot-meta").textContent = `อัปเดตคลัง ${formatDate(data.updatedAt)} • ${catalog.length} เรื่อง`;
@@ -1426,6 +2533,10 @@ function init() {
   shelf.addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset.action === "note") setNote(t.dataset.id, t.value);
+  });
+  shelf.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.action === "ep-season" || t.dataset.action === "ep-episode") setBookmark(t.dataset.id);
   });
   document.getElementById("editor-form").addEventListener("submit", saveCustom);
   document.getElementById("f-platform").addEventListener("change", () => {
