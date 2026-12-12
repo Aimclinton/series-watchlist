@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#070d1f">
-  <meta name="description" content="AIM'S VIDEO CLUB โรงหนังดึกและร้านเช่าซีรีส์ของเอม 154 เรื่องไม่มีผี ไม่มีจัมพ์สแกร์ เช็กลิสต์เก็บในเครื่อง">
+  <meta name="description" content="AIM'S VIDEO CLUB โรงหนังดึกและร้านเช่าซีรีส์ของเอม 200 เรื่องไม่มีผี ไม่มีจัมพ์สแกร์ เช็กลิสต์เก็บในเครื่อง">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -45,9 +45,9 @@
         <p class="open-lamp" lang="en"><span class="lamp" aria-hidden="true"></span> OPEN <span id="clock">--:--</span></p>
         <p class="eyebrow" lang="en">MIDNIGHT CINEMA • RETRO RENTAL</p>
         <h1 lang="en"><span class="h-aim">AIM'S</span><span class="h-video">VIDEO CLUB</span></h1>
-        <p class="now"><span lang="en">NOW SHOWING</span> <span id="now-title">154 NON-HORROR TITLES</span></p>
+        <p class="now"><span lang="en">NOW SHOWING</span> <span id="now-title">200 NON-HORROR TITLES</span></p>
         <div class="marquee-bottom">
-          <p class="tagline">โรงหนังดึกที่เปิดเป็นร้านเช่าแผ่น • 154 เรื่องคัดแล้วว่าไม่มีผี</p>
+          <p class="tagline">โรงหนังดึกที่เปิดเป็นร้านเช่าแผ่น • <span id="tagline-count">200</span> เรื่องคัดแล้วว่าไม่มีผี</p>
           <div class="house-stamp" lang="en"><span>NO GHOSTS<br>/ NO<br>JUMPSCARES<br>GUARANTEED</span></div>
         </div>
         <div class="bulb-row" aria-hidden="true">
@@ -71,21 +71,21 @@
         <div class="vip-top">
           <div>
             <p class="vip-kicker" lang="en">AIM'S VIP CARD</p>
-            <p class="vip-member">สมาชิก <strong>AIM</strong></p>
+            <div class="vip-member" id="member-line">สมาชิก <strong id="member-name">AIM</strong> <button type="button" class="vip-edit" data-action="edit-member" aria-label="แก้ไขชื่อ">✏️ แก้ไขชื่อ</button></div>
           </div>
           <div class="chip-ic" aria-hidden="true"></div>
         </div>
-        <p class="vip-watched">ดูจบแล้ว <strong id="watched-num">...</strong> / <span id="total-num">154</span> เรื่อง</p>
+        <p class="vip-watched">ดูจบแล้ว <strong id="watched-num">...</strong> / <span id="total-num">200</span> เรื่อง</p>
         <p class="vip-watching">กำลังดู <strong id="watching-num">...</strong> เรื่อง</p>
         <p id="custom-line" class="vip-custom" hidden></p>
         <p class="rank" id="rank-name">สมาชิกใหม่</p>
         <div class="ladder" id="ladder" aria-hidden="true"></div>
-        <div class="bar" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="154" aria-valuenow="0" aria-label="ความคืบหน้าการดูจบ">
+        <div class="bar" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="0" aria-label="ความคืบหน้าการดูจบ">
           <div class="bar-fill" id="bar-fill"></div>
         </div>
         <p class="rank-next" id="rank-next"></p>
         <p id="avg-line" class="avg" hidden></p>
-        <p class="vip-no" lang="en">NO. AIM-0154 • OPEN 24 HRS</p>
+        <p class="vip-no" id="vip-no" lang="en">NO. AIM-0200 • OPEN 24 HRS</p>
       </article>
 
       <section class="desk">
@@ -96,6 +96,7 @@
           <button type="button" class="btn btn-blue" id="open-add" data-action="open-add">➕ เพิ่มแผ่นใหม่เข้าชั้น</button>
           <button type="button" class="btn" id="open-backup" data-action="open-backup">💾 สำรอง / กู้คืน</button>
           <button type="button" class="btn" id="open-fame" data-action="open-fame">⭐ ทำเนียบแผ่นโปรดของเอม</button>
+          <button type="button" class="btn btn-share" id="share-club" data-action="share-club">🔗 แชร์คลับให้เพื่อน</button>
         </div>
       </section>
     </section>
