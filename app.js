@@ -72,6 +72,8 @@ let shelfToken = 0;
 let toastTimer = 0;
 let audioCtx = null;
 let lastFocus = null;
+let scrollLockY = 0;
+let modalPopLock = 0;
 let swipeDeck = [];
 let swipeAdded = 0;
 let swipeDrag = null;
@@ -872,6 +874,109 @@ function modalOpen() {
   return Boolean(document.querySelector(".modal-root:not([hidden])"));
 }
 
+function coarsePointer() {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
+function focusWithoutJump(el) {
+  if (!el || typeof el.focus !== "function") return;
+  if (!el.isConnected) return;
+  if (el.closest && el.closest("[hidden]")) return;
+  if (coarsePointer()) return;
+  try {
+    el.focus({ preventScroll: true });
+  } catch (err) {
+    /* older browsers ignore focus options */
+  }
+}
+
+function standaloneApp() {
+  const nav = window.navigator;
+  if (nav && nav.standalone) return true;
+  return window.matchMedia("(display-mode: standalone)").matches;
+}
+
+function externalAnchor(node) {
+  const a = node && node.closest ? node.closest("a[href]") : null;
+  if (!a) return null;
+  let url;
+  try {
+    url = new URL(a.href, window.location.href);
+  } catch (err) {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.origin === window.location.origin) return null;
+  return a;
+}
+
+function openExternalLink(e) {
+  const a = externalAnchor(e.target);
+  if (!a) return false;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (!standaloneApp()) return false;
+  const opened = window.open(a.href, "_blank", "noopener,noreferrer");
+  if (!opened) return false;
+  e.preventDefault();
+  try { opened.opener = null; } catch (err) { /* cross-origin opener is already sealed */ }
+  return true;
+}
+
+function lockPageScroll() {
+  if (document.body.classList.contains("modal-open")) return;
+  scrollLockY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.style.top = `-${scrollLockY}px`;
+  document.body.classList.add("modal-open");
+}
+
+function unlockPageScroll() {
+  document.body.classList.remove("modal-open");
+  document.body.style.top = "";
+  window.scrollTo(0, scrollLockY);
+}
+
+function rememberModalHistory(id, alreadyOpen) {
+  const nav = window.history;
+  try {
+    if (!alreadyOpen) nav.pushState({ avcModal: id }, "");
+    else if (nav.state && nav.state.avcModal) nav.replaceState({ avcModal: id }, "");
+  } catch (err) {
+    /* session history can throw in locked webviews; the close button still works */
+  }
+}
+
+function syncHistoryOnClose() {
+  const nav = window.history;
+  if (!(nav.state && nav.state.avcModal)) return;
+  modalPopLock += 1;
+  const marker = nav.state.avcModal;
+  try {
+    nav.back();
+  } catch (err) {
+    modalPopLock = Math.max(0, modalPopLock - 1);
+    return;
+  }
+  if (nav.state && nav.state.avcModal === marker) {
+    modalPopLock = Math.max(0, modalPopLock - 1);
+    try { nav.replaceState(null, ""); } catch (err) { /* leave the entry */ }
+  }
+}
+
+function onPopState() {
+  if (modalPopLock > 0) {
+    modalPopLock -= 1;
+    return;
+  }
+  if (modalOpen()) closeModals(true);
+}
+
+function resetSwipeGesture() {
+  swipeToken += 1;
+  swipeBusy = false;
+  swipeDrag = null;
+}
+
 function cancelSpin() {
   spinToken += 1;
   spinning = false;
@@ -887,30 +992,43 @@ function cancelSpin() {
 }
 
 function openModal(id) {
+  const alreadyOpen = modalOpen();
   cancelSpin();
-  swipeToken += 1;
-  swipeBusy = false;
-  swipeDrag = null;
+  resetSwipeGesture();
   lastFocus = document.activeElement;
   document.querySelectorAll(".modal-root").forEach((m) => {
     m.classList.remove("open");
     m.hidden = true;
   });
   const root = document.getElementById(id);
+  if (!root) {
+    if (alreadyOpen) {
+      unlockPageScroll();
+      if (window.history.state && window.history.state.avcModal) syncHistoryOnClose();
+    }
+    return;
+  }
   root.hidden = false;
-  document.body.classList.add("modal-open");
-  const focus = root.querySelector(".icon-close");
-  if (focus) focus.focus();
+  root.classList.add("open");
+  const dialog = root.querySelector(".dialog");
+  if (dialog) dialog.scrollTop = 0;
+  lockPageScroll();
+  rememberModalHistory(id, alreadyOpen);
+  focusWithoutJump(root.querySelector(".icon-close"));
 }
 
-function closeModals() {
+function closeModals(fromPop) {
+  const open = modalOpen();
+  if (!open) return;
   cancelSpin();
+  resetSwipeGesture();
   document.querySelectorAll(".modal-root").forEach((m) => {
     m.classList.remove("open");
     m.hidden = true;
   });
-  document.body.classList.remove("modal-open");
-  if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  unlockPageScroll();
+  if (!fromPop) syncHistoryOnClose();
+  focusWithoutJump(lastFocus);
 }
 
 function spinPool() {
@@ -1124,7 +1242,7 @@ function openEditor(show) {
     other.value = "";
     wrap.hidden = true;
   }
-  document.getElementById("f-title").focus();
+  focusWithoutJump(document.getElementById("f-title"));
 }
 
 function saveCustom(ev) {
@@ -1401,7 +1519,7 @@ function editMember() {
   line.innerHTML = `สมาชิก <input id="member-input" class="vip-name-input" type="text" maxlength="24" value="${esc(memberName())}" aria-label="ชื่อสมาชิก" enterkeyhint="done" autocomplete="nickname"> <button type="button" class="vip-edit" data-action="save-member">บันทึก</button> <button type="button" class="vip-edit vip-edit-ghost" data-action="cancel-member">ยกเลิก</button>`;
   const input = document.getElementById("member-input");
   if (!input) return;
-  input.focus();
+  try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
   input.select();
 }
 
@@ -1866,9 +1984,12 @@ function swipeCardHTML(show, index) {
 
 function bindSwipeCard(card) {
   const start = (e) => {
+    const swipeRoot = document.getElementById("modal-swipe");
+    if (!swipeRoot || swipeRoot.hidden) return;
     if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest("button, a, .icon-close, .sheet-bar, .sheet-foot")) return;
     swipeDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-    card.setPointerCapture(e.pointerId);
+    try { card.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
     card.style.transition = "none";
   };
   const move = (e) => {
@@ -1884,6 +2005,8 @@ function bindSwipeCard(card) {
     if (!swipeDrag || swipeDrag.id !== e.pointerId) return;
     const dx = swipeDrag.dx;
     swipeDrag = null;
+    try { card.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+    if (!card.isConnected) return;
     if (dx > 88) actSwipe("bag");
     else if (dx < -88) actSwipe("skip");
     else {
@@ -2408,6 +2531,7 @@ function onClick(e) {
     closeModals();
     return;
   }
+  if (openExternalLink(e)) return;
   const btn = e.target.closest("button");
   if (!btn) return;
   if (btn.dataset.filter) {
@@ -2512,6 +2636,10 @@ async function boot() {
 }
 
 function init() {
+  if (window.history.state && window.history.state.avcModal) {
+    try { window.history.replaceState(null, ""); } catch (err) { /* keep the restored entry */ }
+  }
+  window.addEventListener("popstate", onPopState);
   applyPrefsToUI();
   renderMemberName();
   document.addEventListener("error", onPosterError, true);
@@ -2542,7 +2670,10 @@ function init() {
   document.getElementById("f-platform").addEventListener("change", () => {
     const on = document.getElementById("f-platform").value === "อื่นๆ";
     document.getElementById("f-platform-other-wrap").hidden = !on;
-    if (on) document.getElementById("f-platform-other").focus();
+    if (on) {
+      const otherField = document.getElementById("f-platform-other");
+      try { otherField.focus({ preventScroll: true }); } catch (err) { otherField.focus(); }
+    }
   });
   document.getElementById("import-file").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];

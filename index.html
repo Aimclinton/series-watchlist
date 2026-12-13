@@ -164,27 +164,34 @@
   <div class="modal-root" id="modal-slot" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="slot-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="slot-title">สุ่มแผ่นดูคืนนี้</h2>
-      <p id="pool-label" class="pool-label">กำลังเตรียมม้วน...</p>
-      <div class="reel" id="reel" aria-hidden="true">
-        <p class="reel-line" id="reel-prev"></p>
-        <p class="reel-line mid" id="reel-cur">พร้อมหมุน</p>
-        <p class="reel-line" id="reel-next"></p>
+      <div class="sheet-bar">
+        <h2 id="slot-title">สุ่มแผ่นดูคืนนี้</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
       </div>
-      <p id="reel-status" class="sr" aria-live="polite"></p>
-      <button type="button" class="lever" id="lever" data-action="spin">ดึงคันโยก</button>
-      <div id="ticket" class="ticket" hidden>
-        <div id="ticket-body"></div>
-        <div class="ticket-actions">
-          <button type="button" class="btn btn-gold" id="ticket-watch" data-action="ticket-watch">เริ่มดูเรื่องนี้เลย (ตั้งเป็นกำลังดู)</button>
-          <button type="button" class="btn btn-blue" id="ticket-save" data-action="save-ticket">📸 บันทึกรูปตั๋ว</button>
-          <div class="ticket-links">
-            <a class="btn" id="ticket-trailer" href="https://www.youtube.com/results?search_query=official%20trailer" target="_blank" rel="noopener noreferrer">▶ ตัวอย่าง</a>
-            <a class="btn" id="ticket-app" href="https://www.netflix.com/search?q=" target="_blank" rel="noopener noreferrer">📺 เปิดในแอป</a>
-          </div>
-          <button type="button" class="btn" id="ticket-again" data-action="spin">สุ่มใหม่อีกรอบ</button>
+      <div class="sheet-body">
+        <p id="pool-label" class="pool-label">กำลังเตรียมม้วน...</p>
+        <div class="reel" id="reel" aria-hidden="true">
+          <p class="reel-line" id="reel-prev"></p>
+          <p class="reel-line mid" id="reel-cur">พร้อมหมุน</p>
+          <p class="reel-line" id="reel-next"></p>
         </div>
+        <p id="reel-status" class="sr" aria-live="polite"></p>
+        <button type="button" class="lever" id="lever" data-action="spin">ดึงคันโยก</button>
+        <div id="ticket" class="ticket" hidden>
+          <div id="ticket-body"></div>
+          <div class="ticket-actions">
+            <button type="button" class="btn btn-gold" id="ticket-watch" data-action="ticket-watch">เริ่มดูเรื่องนี้เลย (ตั้งเป็นกำลังดู)</button>
+            <button type="button" class="btn btn-blue" id="ticket-save" data-action="save-ticket">📸 บันทึกรูปตั๋ว</button>
+            <div class="ticket-links">
+              <a class="btn" id="ticket-trailer" href="https://www.youtube.com/results?search_query=official%20trailer" target="_blank" rel="noopener noreferrer">▶ ตัวอย่าง</a>
+              <a class="btn" id="ticket-app" href="https://www.netflix.com/search?q=" target="_blank" rel="noopener noreferrer">📺 เปิดในแอป</a>
+            </div>
+            <button type="button" class="btn" id="ticket-again" data-action="spin">สุ่มใหม่อีกรอบ</button>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
       </div>
     </div>
   </div>
@@ -192,9 +199,11 @@
   <div class="modal-root" id="modal-add" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="editor-heading">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="editor-heading">เพิ่มแผ่นใหม่เข้าชั้น</h2>
-      <form id="editor-form" class="form-grid" autocomplete="off">
+      <div class="sheet-bar">
+        <h2 id="editor-heading">เพิ่มแผ่นใหม่เข้าชั้น</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
+      </div>
+      <form id="editor-form" class="form-grid sheet-body" autocomplete="off">
         <input id="f-id" type="hidden">
         <label>ชื่อเรื่อง
           <input id="f-title" type="text" required maxlength="140" placeholder="ชื่อไทยหรืออังกฤษ">
@@ -234,28 +243,38 @@
           <button type="button" class="btn btn-danger" id="editor-delete" data-action="editor-delete" hidden>ลบแผ่นนี้</button>
         </div>
       </form>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
+      </div>
     </div>
   </div>
 
   <div class="modal-root" id="modal-backup" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="backup-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="backup-title">สำรอง / กู้คืน</h2>
-      <p class="dialog-copy">สำรองสถานะดู ดาว โน้ตส่วนตัว คั่นตอน ตะกร้าเช่า ธีมโรงหนัง ชื่อสมาชิก และแผ่นที่เพิ่มเอง แล้วนำไปเปิดบนไอโฟนหรือแมคอีกเครื่อง ไม่ต้องล็อกอิน การนำเข้าจะทับข้อมูลเดิมบนเครื่องนี้</p>
-      <div class="form-actions">
-        <button type="button" class="btn btn-gold" data-action="export">ดาวน์โหลดไฟล์ JSON</button>
-        <button type="button" class="btn btn-blue" data-action="copy-backup">คัดลอก JSON</button>
-        <label class="btn file-btn">เลือกไฟล์ JSON
-          <input id="import-file" type="file" accept="application/json,.json">
-        </label>
+      <div class="sheet-bar">
+        <h2 id="backup-title">สำรอง / กู้คืน</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
       </div>
-      <label class="backup-label">ช่อง JSON
-        <textarea id="backup-box" spellcheck="false" aria-label="ช่อง JSON สำรอง" placeholder="วาง JSON สำรองที่นี่"></textarea>
-      </label>
-      <div class="form-actions">
-        <button type="button" class="btn" data-action="import-text">นำเข้าจากช่องนี้</button>
-        <button type="button" class="btn btn-danger" id="wipe" data-action="wipe">ล้างข้อมูลในเครื่องนี้</button>
+      <div class="sheet-body">
+        <p class="dialog-copy">สำรองสถานะดู ดาว โน้ตส่วนตัว คั่นตอน ตะกร้าเช่า ธีมโรงหนัง ชื่อสมาชิก และแผ่นที่เพิ่มเอง แล้วนำไปเปิดบนไอโฟนหรือแมคอีกเครื่อง ไม่ต้องล็อกอิน การนำเข้าจะทับข้อมูลเดิมบนเครื่องนี้</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-gold" data-action="export">ดาวน์โหลดไฟล์ JSON</button>
+          <button type="button" class="btn btn-blue" data-action="copy-backup">คัดลอก JSON</button>
+          <label class="btn file-btn">เลือกไฟล์ JSON
+            <input id="import-file" type="file" accept="application/json,.json">
+          </label>
+        </div>
+        <label class="backup-label">ช่อง JSON
+          <textarea id="backup-box" spellcheck="false" aria-label="ช่อง JSON สำรอง" placeholder="วาง JSON สำรองที่นี่"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn" data-action="import-text">นำเข้าจากช่องนี้</button>
+          <button type="button" class="btn btn-danger" id="wipe" data-action="wipe">ล้างข้อมูลในเครื่องนี้</button>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
       </div>
     </div>
   </div>
@@ -263,33 +282,56 @@
   <div class="modal-root drawer-root" id="modal-fame" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog drawer" role="dialog" aria-modal="true" aria-labelledby="fame-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="fame-title">ทำเนียบแผ่นโปรดของเอม</h2>
-      <p class="dialog-copy">เรื่องที่ดูจบแล้ว กำลังดูอยู่ และเรื่องโปรด แยกจากชั้นวางที่ยังเปิดให้เช่า</p>
-      <div id="fame-body"></div>
+      <div class="sheet-bar">
+        <h2 id="fame-title">ทำเนียบแผ่นโปรดของเอม</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
+      </div>
+      <div class="sheet-body">
+        <p class="dialog-copy">เรื่องที่ดูจบแล้ว กำลังดูอยู่ และเรื่องโปรด แยกจากชั้นวางที่ยังเปิดให้เช่า</p>
+        <div id="fame-body"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
+      </div>
     </div>
   </div>
 
   <div class="modal-root" id="modal-wrapped" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog wrapped-dialog" role="dialog" aria-modal="true" aria-labelledby="wrapped-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <p class="wrapped-kicker" lang="en">VIDEO CLUB WRAPPED</p>
-      <h2 id="wrapped-title">สถิติสายดูของฉัน</h2>
-      <div id="wrapped-body"></div>
+      <div class="sheet-bar">
+        <div class="sheet-titles">
+          <p class="wrapped-kicker" lang="en">VIDEO CLUB WRAPPED</p>
+          <h2 id="wrapped-title">สถิติสายดูของฉัน</h2>
+        </div>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
+      </div>
+      <div class="sheet-body">
+        <div id="wrapped-body"></div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
+      </div>
     </div>
   </div>
 
   <div class="modal-root drawer-root" id="modal-bag" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="bag-title">ตะกร้าเช่าคืนนี้</h2>
-      <p class="dialog-copy">เรียงตามลำดับที่หยิบ เริ่มดู ลบ หรือสุ่มจากในตะกร้าได้เลย</p>
-      <div id="bag-body"></div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-blue" data-action="bag-spin">🎰 สุ่มจากในตะกร้า</button>
-        <button type="button" class="btn btn-danger" data-action="bag-clear">ล้างตะกร้า</button>
+      <div class="sheet-bar">
+        <h2 id="bag-title">ตะกร้าเช่าคืนนี้</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
+      </div>
+      <div class="sheet-body">
+        <p class="dialog-copy">เรียงตามลำดับที่หยิบ เริ่มดู ลบ หรือสุ่มจากในตะกร้าได้เลย</p>
+        <div id="bag-body"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-blue" data-action="bag-spin">🎰 สุ่มจากในตะกร้า</button>
+          <button type="button" class="btn btn-danger" data-action="bag-clear">ล้างตะกร้า</button>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
       </div>
     </div>
   </div>
@@ -297,15 +339,22 @@
   <div class="modal-root" id="modal-swipe" hidden>
     <div class="backdrop" data-close></div>
     <div class="dialog swipe-dialog" role="dialog" aria-modal="true" aria-labelledby="swipe-title">
-      <button type="button" class="icon-close" data-close>ปิด</button>
-      <h2 id="swipe-title">โหมดปัดเลือกแผ่น</h2>
-      <p class="dialog-copy">ปัดซ้ายเพื่อข้าม ปัดขวาเพื่อใส่ตะกร้า หรือกดปุ่มด้านล่าง</p>
-      <p id="swipe-count" class="pool-label" aria-live="polite">กำลังเปิดกองแผ่น...</p>
-      <div class="swipe-stage" id="swipe-stage"></div>
-      <div class="swipe-actions">
-        <button type="button" class="btn" data-action="swipe-skip">✕ ข้ามก่อน</button>
-        <button type="button" class="btn btn-gold" data-action="swipe-bag">📼 หยิบใส่ตะกร้าคืนนี้</button>
-        <button type="button" class="btn btn-blue" data-action="swipe-watch">▶ เริ่มดูเลย</button>
+      <div class="sheet-bar">
+        <h2 id="swipe-title">โหมดปัดเลือกแผ่น</h2>
+        <button type="button" class="icon-close" data-close>← กลับ / ปิด</button>
+      </div>
+      <div class="sheet-body">
+        <p class="dialog-copy">ปัดซ้ายเพื่อข้าม ปัดขวาเพื่อใส่ตะกร้า หรือกดปุ่มด้านล่าง</p>
+        <p id="swipe-count" class="pool-label" aria-live="polite">กำลังเปิดกองแผ่น...</p>
+        <div class="swipe-stage" id="swipe-stage"></div>
+        <div class="swipe-actions">
+          <button type="button" class="btn" data-action="swipe-skip">✕ ข้ามก่อน</button>
+          <button type="button" class="btn btn-gold" data-action="swipe-bag">📼 หยิบใส่ตะกร้าคืนนี้</button>
+          <button type="button" class="btn btn-blue" data-action="swipe-watch">▶ เริ่มดูเลย</button>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button type="button" class="btn sheet-dismiss" data-close>ปิดหน้านี้</button>
       </div>
     </div>
   </div>
